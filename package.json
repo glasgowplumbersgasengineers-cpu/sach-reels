@@ -1,0 +1,27 @@
+{
+  "name": "sach-reels",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SACH autonomous news reels pipeline (Phase A: dry-run). Video-driven: poll whitelisted PK news YouTube channels -> Whisper -> SACH editorial gate -> Groq segment select -> ffmpeg cut -> Remotion 1080x1920 render.",
+  "type": "module",
+  "scripts": {
+    "ingest": "node ingest.mjs",
+    "select": "node select.mjs",
+    "cut": "node cut.mjs",
+    "render": "node render.mjs",
+    "post": "node post.mjs",
+    "studio": "remotion studio remotion/index.ts"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.464",
+    "@remotion/renderer": "4.0.464",
+    "@remotion/cli": "4.0.464",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "remotion": "4.0.464"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "typescript": "5.9.3"
+  }
+}
