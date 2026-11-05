@@ -7,3 +7,4 @@ run.log
 remotion/public/*.mp4
 remotion/public/sample.mp4
 # state/ is intentionally tracked — it holds seen.json/posted.json so cloud runs remember.
+remotion/story/public/
