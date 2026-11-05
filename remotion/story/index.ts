@@ -1,6 +1,6 @@
 import React from "react";
 import { Composition, registerRoot } from "remotion";
-import { StoryReel, StoryReelProps, FPS, DURATION } from "./StoryReel";
+import { StoryReel, StoryReelProps, FPS, DURATION, totalFrames } from "./StoryReel";
 
 const defaults: StoryReelProps = {
   headline: "Sample headline about a Pakistani news story goes here",
@@ -24,6 +24,9 @@ const Root: React.FC = () =>
     width: 1080,
     height: 1920,
     defaultProps: defaults as unknown as Record<string, unknown>,
+    calculateMetadata: ({ props }: { props: Record<string, unknown> }) => ({
+      durationInFrames: totalFrames(props as unknown as StoryReelProps) || DURATION,
+    }),
   });
 
 registerRoot(Root);

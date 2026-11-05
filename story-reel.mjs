@@ -1,13 +1,14 @@
 // story-reel.mjs — renders a "who reported it" reel from live SACH data and,
 // with --go, posts it to Instagram via the SACH post-reel function.
-// Free stack: Remotion render on this PC, litterbox.catbox.moe temp hosting (72h),
-// server-held Instagram token. No TV footage (no copyright risk).
+// Free stack: Remotion render on this PC; the post-reel function parks the video
+// in Supabase storage only until Instagram fetches it, using the server-held token. No TV footage (no copyright risk).
 //   node story-reel.mjs            render only (out/story-*.mp4 + .json)
 //   node story-reel.mjs --go       render and post
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import fs from "fs";
 import path from "path";
+import { spawnSync } from "child_process";
 import { ROOT, OUT_DIR, STATE_DIR, CHROME } from "./config.mjs";
 
 const SUPABASE = "https://ravxdhdlvsnmcywhoczb.supabase.co";
@@ -20,6 +21,8 @@ const STORY_ENTRY = path.join(ROOT, "remotion", "story", "index.ts");
 const STORY_PUBLIC = path.join(ROOT, "remotion", "story", "public");
 const POSTED = path.join(STATE_DIR, "story-reels-posted.json");
 const GO = process.argv.includes("--go");
+const VOICE = !process.argv.includes("--no-voice");
+const VOICE_NAME = "bm_george";
 
 const JUNK = /\b(?:price in pakistan|specifications?|exchange rates?|currency rates?|gold (?:price|rate)s?|weather|forecast|cricket|psl|match)\b|\bdollar at rs/i;
 
@@ -106,15 +109,73 @@ function buildCaption(story, props) {
   ].join("\n\n");
 }
 
-async function uploadLitterbox(filePath) {
-  const form = new FormData();
-  form.append("reqtype", "fileupload");
-  form.append("time", "72h");
-  form.append("fileToUpload", new Blob([fs.readFileSync(filePath)], { type: "video/mp4" }), path.basename(filePath));
-  const res = await fetch("https://litterbox.catbox.moe/resources/internals/api.php", { method: "POST", body: form });
-  const text = (await res.text()).trim();
-  if (!text.startsWith("https://")) throw new Error(`Upload failed: ${text.slice(0, 200)}`);
-  return text;
+
+const NUM = ["zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+const speak = (t) => t
+  .replace(/[“”"‘’]/g, "")
+  .replace(/\bRs\.?\s?(\d[\d,.]*)(?:\s*(bn|billion|mn|million|crore|lakh|trillion)\b)?/gi, (_, n, unit) => `${n}${unit ? " " + ({ bn: "billion", mn: "million" }[unit.toLowerCase()] ?? unit) : ""} rupees`)
+  .replace(/\$(\d[\d,.]*)(?:\s*(bn|billion|mn|million)\b)?/gi, (_, n, unit) => `${n}${unit ? " " + ({ bn: "billion", mn: "million" }[unit.toLowerCase()] ?? unit) : ""} dollars`)
+  .replace(/\s+/g, " ").replace(/[.!?:;,\s]+$/, "");
+const lowerFirst = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+const listJoin = (a) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+
+function narration(props) {
+  const n = props.totalOutlets;
+  const names = props.outlets.map((o) => o.name);
+  const seg = {
+    hook: n > 1 ? `${NUM[n] ?? n} outlets covered this story. Who said what?` : `Reported by ${names[0]}. Here's what we know.`,
+    head: `According to ${n > 1 ? "Pakistani media" : names[0]}, ${lowerFirst(speak(props.headline))}.`,
+    who: n > 1
+      ? `${names[0]} reported it first. ${n > 5 ? names.slice(1, 5).join(", ") + " and others" : listJoin(names.slice(1, 5))} followed.`
+      : `So far, only ${names[0]} has reported this.`,
+    cta: "See every side. Check any WhatsApp forward for free, at sach dot com slash app.",
+  };
+  if (props.factCheck) {
+    seg.fc = `This has already been fact-checked by ${props.factCheck.publisher}.${props.factCheck.rating ? ` They rated it ${props.factCheck.rating}.` : ""}`;
+  }
+  return seg;
+}
+
+function addVoice(props) {
+  const segments = narration(props);
+  const segFile = path.join(STORY_PUBLIC, "segments.json");
+  fs.writeFileSync(segFile, JSON.stringify(segments));
+  const r = spawnSync("python", ["-I", path.join(ROOT, "tts_kokoro.py"), segFile, STORY_PUBLIC, VOICE_NAME], { encoding: "utf8" });
+  const line = (r.stdout || "").trim().split(/\r?\n/).pop();
+  let durations;
+  try { durations = JSON.parse(line); } catch { console.log(`voice failed, rendering without: ${(r.stderr || "").slice(-300)}`); return props; }
+  const MIN = { hook: 75, head: 150, who: 150, fc: 105, cta: 120 };
+  const sceneFrames = {}, voice = {};
+  for (const [k, sec] of Object.entries(durations)) {
+    sceneFrames[k] = Math.max(MIN[k] ?? 90, Math.ceil((sec + 0.7) * 30));
+    voice[k] = `vo_${k}.wav`;
+  }
+  return { ...props, voice, sceneFrames };
+}
+
+async function publish(out, caption, storyId) {
+  const admin = JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
+  console.log(`Uploading + posting (${Math.round(fs.statSync(out).size / 1024)} KB)...`);
+  const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-sach-admin": admin },
+    body: JSON.stringify({ video_base64: fs.readFileSync(out).toString("base64"), caption, story_id: storyId }),
+  });
+  const result = await res.json();
+  console.log(JSON.stringify(result));
+  if (!result.success) process.exit(1);
+  let posted = [];
+  try { posted = JSON.parse(fs.readFileSync(POSTED, "utf8")); } catch { /* first */ }
+  posted.unshift({ story_id: storyId, ig_media_id: result.ig_media_id, permalink: result.permalink, posted_at: new Date().toISOString() });
+  fs.writeFileSync(POSTED, JSON.stringify(posted.slice(0, 200), null, 2));
+}
+
+// Post an already-rendered (approved) reel:  node story-reel.mjs --post out/story-x.json
+const postIdx = process.argv.indexOf("--post");
+if (postIdx > -1) {
+  const meta = JSON.parse(fs.readFileSync(process.argv[postIdx + 1], "utf8"));
+  await publish(meta.out, meta.caption, meta.story_id);
+  process.exit(0);
 }
 
 // ── main ──
@@ -142,7 +203,9 @@ if (fs.existsSync(path.join(MUSIC_DIR, track))) {
   musicFile = "music.mp3";
 }
 
-const props = buildProps(story, coverages, loadOutletDirectory(), factCheck, musicFile);
+for (const f of fs.readdirSync(STORY_PUBLIC)) if (f.startsWith("vo_")) fs.rmSync(path.join(STORY_PUBLIC, f));
+let props = buildProps(story, coverages, loadOutletDirectory(), factCheck, musicFile);
+if (VOICE) { console.log("Generating narration..."); props = addVoice(props); }
 const caption = buildCaption(story, props);
 const slug = (story.slug || story.id).slice(0, 60);
 const out = path.join(OUT_DIR, `story-${slug}.mp4`);
@@ -161,22 +224,4 @@ console.log(`\n✓ ${out}\n\nCaption:\n${caption}\n`);
 
 if (!GO) { console.log("[render only] pass --go to post."); process.exit(0); }
 
-const admin = JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
-console.log("Uploading...");
-const videoUrl = await uploadLitterbox(out);
-console.log(`Posting ${videoUrl} ...`);
-const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json", "x-sach-admin": admin },
-  body: JSON.stringify({ video_url: videoUrl, caption, story_id: story.id }),
-});
-const result = await res.json();
-console.log(JSON.stringify(result));
-if (result.success) {
-  let posted = [];
-  try { posted = JSON.parse(fs.readFileSync(POSTED, "utf8")); } catch { /* first */ }
-  posted.unshift({ story_id: story.id, ig_media_id: result.ig_media_id, permalink: result.permalink, posted_at: new Date().toISOString() });
-  fs.writeFileSync(POSTED, JSON.stringify(posted.slice(0, 200), null, 2));
-} else {
-  process.exit(1);
-}
+await publish(out, caption, story.id);

@@ -18,6 +18,23 @@ export interface StoryReelProps {
   totalOutlets: number;
   factCheck: { publisher: string; rating: string | null } | null;
   musicFile: string | null;
+  // Optional narration: per-scene audio files and scene lengths (frames).
+  voice?: Partial<Record<SceneKey, string>>;
+  sceneFrames?: Partial<Record<SceneKey, number>>;
+}
+
+export type SceneKey = "hook" | "head" | "who" | "fc" | "cta";
+const DEFAULT_FRAMES: Record<SceneKey, number> = { hook: 75, head: 195, who: 180, fc: 120, cta: 150 };
+
+export function sceneLengths(p: StoryReelProps): Record<SceneKey, number> {
+  const f = { ...DEFAULT_FRAMES, ...(p.sceneFrames ?? {}) };
+  if (!p.factCheck) f.fc = 0;
+  return f;
+}
+
+export function totalFrames(p: StoryReelProps): number {
+  const f = sceneLengths(p);
+  return f.hook + f.head + f.who + f.fc + f.cta;
 }
 
 export const FPS = 30;
@@ -45,7 +62,7 @@ const fadeUp = (frame: number, start: number, fps: number) => {
 
 const Background: React.FC = () => {
   const frame = useCurrentFrame();
-  const drift = interpolate(frame, [0, DURATION], [0, 120]);
+  const drift = interpolate(frame, [0, 1200], [0, 120], { extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ background: BG }}>
       <div style={{
@@ -201,23 +218,25 @@ const Cta: React.FC = () => {
 };
 
 export const StoryReel: React.FC<StoryReelProps> = (props) => {
-  const fc = props.factCheck ? 120 : 0;
-  const hook = 75, head = 195, who = 180;
-  const cta = DURATION - hook - head - who - fc;
+  const f = sceneLengths(props);
+  const total = totalFrames(props);
+  const hasVoice = !!props.voice && Object.keys(props.voice).length > 0;
+  const musicLevel = hasVoice ? 0.12 : 0.5;
   let t = 0;
   const at = (len: number) => { const from = t; t += len; return { from, durationInFrames: len }; };
+  const vo = (key: SceneKey) => props.voice?.[key] ? <Audio src={staticFile(props.voice[key]!)} volume={1} /> : null;
   return (
     <AbsoluteFill>
       <Background />
       <Brand />
-      <Sequence {...at(hook)}><Hook props={props} /></Sequence>
-      <Sequence {...at(head)}><Headline props={props} /></Sequence>
-      <Sequence {...at(who)}><WhoReported props={props} /></Sequence>
-      {fc > 0 && <Sequence {...at(fc)}><FactCheckScene props={props} /></Sequence>}
-      <Sequence {...at(cta)}><Cta /></Sequence>
+      <Sequence {...at(f.hook)}><Hook props={props} />{vo("hook")}</Sequence>
+      <Sequence {...at(f.head)}><Headline props={props} />{vo("head")}</Sequence>
+      <Sequence {...at(f.who)}><WhoReported props={props} />{vo("who")}</Sequence>
+      {f.fc > 0 && <Sequence {...at(f.fc)}><FactCheckScene props={props} />{vo("fc")}</Sequence>}
+      <Sequence {...at(f.cta)}><Cta />{vo("cta")}</Sequence>
       {props.musicFile && (
-        <Audio src={staticFile(props.musicFile)} volume={(f) =>
-          interpolate(f, [0, 20, DURATION - 30, DURATION], [0, 0.5, 0.5, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+        <Audio src={staticFile(props.musicFile)} volume={(fr) =>
+          interpolate(fr, [0, 20, total - 30, total], [0, musicLevel, musicLevel, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
       )}
     </AbsoluteFill>
   );
