@@ -56,7 +56,7 @@ function delayLabel(ms) {
 
 async function pickStory() {
   const since = new Date(Date.now() - 30 * 3600 * 1000).toISOString();
-  const stories = await rest(`stories?select=id,title,topic,slug,published_at,editorial_score,importance_score,editorial_flag&published_at=gte.${since}&editorial_score=gte.7&order=editorial_score.desc,importance_score.desc&limit=40`);
+  const stories = await rest(`stories?select=id,title,topic,slug,published_at,editorial_score,importance_score,editorial_flag,image_url&published_at=gte.${since}&editorial_score=gte.7&order=editorial_score.desc,importance_score.desc&limit=40`);
   const reeled = new Set((await rest("reel_posts?select=story_id")).map((r) => r.story_id));
   let local = [];
   try { local = JSON.parse(fs.readFileSync(POSTED, "utf8")); } catch { /* none yet */ }
@@ -65,7 +65,7 @@ async function pickStory() {
   const candidates = stories.filter((s) => !s.editorial_flag && !reeled.has(s.id) && !JUNK.test(s.title) && s.topic !== "Sports");
   if (!candidates.length) return null;
   const ids = candidates.map((s) => s.id).join(",");
-  const covs = await rest(`coverages?select=story_id,source_id,published_at&story_id=in.(${ids})`);
+  const covs = await rest(`coverages?select=story_id,source_id,published_at,url&story_id=in.(${ids})`);
   const byStory = {};
   for (const c of covs) (byStory[c.story_id] ??= []).push(c);
   const score = (s) => new Set((byStory[s.id] || []).map((c) => c.source_id)).size * 10 + s.editorial_score;
@@ -153,6 +153,36 @@ function addVoice(props) {
   return { ...props, voice, sceneFrames };
 }
 
+// Real news photo for the reel: the story's image, else the article's own
+// share image (og:image) from the outlets' links. Proxied through wsrv.nl to a
+// clean 1080x1920 JPEG.
+async function fetchPhoto(story, coverages) {
+  const candidates = [];
+  if (story.image_url) candidates.push(story.image_url);
+  for (const c of coverages.slice(0, 5)) {
+    if (!c.url) continue;
+    try {
+      const html = await (await fetch(c.url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000) })).text();
+      const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/i)
+        || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
+      if (m) candidates.push(new URL(m[1].replace(/&amp;/g, "&"), c.url).href);
+    } catch { /* next */ }
+  }
+  for (const src of candidates) {
+    const inner = src.includes("wsrv.nl/?url=") ? decodeURIComponent(new URL(src).searchParams.get("url") || "") : src;
+    if (!inner.startsWith("http")) continue;
+    try {
+      const res = await fetch(`https://wsrv.nl/?url=${encodeURIComponent(inner)}&w=1080&h=1920&fit=cover&output=jpg&q=85`, { signal: AbortSignal.timeout(15000) });
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (res.ok && (res.headers.get("content-type") || "").startsWith("image/") && buf.length > 40_000) {
+        fs.writeFileSync(path.join(STORY_PUBLIC, "photo.jpg"), buf);
+        return "photo.jpg";
+      }
+    } catch { /* next */ }
+  }
+  return null;
+}
+
 async function publish(out, caption, storyId) {
   const admin = JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
   console.log(`Uploading + posting (${Math.round(fs.statSync(out).size / 1024)} KB)...`);
@@ -204,7 +234,10 @@ if (fs.existsSync(path.join(MUSIC_DIR, track))) {
 }
 
 for (const f of fs.readdirSync(STORY_PUBLIC)) if (f.startsWith("vo_")) fs.rmSync(path.join(STORY_PUBLIC, f));
-let props = buildProps(story, coverages, loadOutletDirectory(), factCheck, musicFile);
+fs.rmSync(path.join(STORY_PUBLIC, "photo.jpg"), { force: true });
+const photo = await fetchPhoto(story, coverages);
+console.log(photo ? "Using news photo from the story/article" : "No usable photo; text-only background");
+let props = { ...buildProps(story, coverages, loadOutletDirectory(), factCheck, musicFile), photo };
 if (VOICE) { console.log("Generating narration..."); props = addVoice(props); }
 const caption = buildCaption(story, props);
 const slug = (story.slug || story.id).slice(0, 60);

@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  AbsoluteFill, Audio, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig,
+  AbsoluteFill, Audio, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig,
 } from "remotion";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { loadFont as loadNastaliq } from "@remotion/google-fonts/NotoNastaliqUrdu";
@@ -18,6 +18,8 @@ export interface StoryReelProps {
   totalOutlets: number;
   factCheck: { publisher: string; rating: string | null } | null;
   musicFile: string | null;
+  // Real news photo from the story / article link (local file in public/).
+  photo?: string | null;
   // Optional narration: per-scene audio files and scene lengths (frames).
   voice?: Partial<Record<SceneKey, string>>;
   sceneFrames?: Partial<Record<SceneKey, number>>;
@@ -60,11 +62,22 @@ const fadeUp = (frame: number, start: number, fps: number) => {
   return { opacity: s, transform: `translateY(${(1 - s) * 40}px)` };
 };
 
-const Background: React.FC = () => {
+const Background: React.FC<{ photo?: string | null }> = ({ photo }) => {
   const frame = useCurrentFrame();
   const drift = interpolate(frame, [0, 1200], [0, 120], { extrapolateRight: "clamp" });
+  const zoom = interpolate(frame, [0, 900], [1.0, 1.12], { extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ background: BG }}>
+      {photo && (
+        <AbsoluteFill style={{ overflow: "hidden" }}>
+          <Img src={staticFile(photo)} style={{
+            width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`, opacity: 0.3, filter: "blur(4px) saturate(0.85)",
+          }} />
+          <AbsoluteFill style={{
+            background: "linear-gradient(180deg, rgba(7,19,15,0.55) 0%, rgba(7,19,15,0.35) 35%, rgba(7,19,15,0.88) 75%, rgba(7,19,15,0.97) 100%)",
+          }} />
+        </AbsoluteFill>
+      )}
       <div style={{
         position: "absolute", width: 1400, height: 1400, borderRadius: 700, left: -500, top: -300 + drift,
         background: "radial-gradient(circle, rgba(31,157,99,0.22) 0%, rgba(31,157,99,0) 65%)",
@@ -227,7 +240,7 @@ export const StoryReel: React.FC<StoryReelProps> = (props) => {
   const vo = (key: SceneKey) => props.voice?.[key] ? <Audio src={staticFile(props.voice[key]!)} volume={1} /> : null;
   return (
     <AbsoluteFill>
-      <Background />
+      <Background photo={props.photo} />
       <Brand />
       <Sequence {...at(f.hook)}><Hook props={props} />{vo("hook")}</Sequence>
       <Sequence {...at(f.head)}><Headline props={props} />{vo("head")}</Sequence>
