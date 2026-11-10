@@ -22,7 +22,9 @@ const STORY_PUBLIC = path.join(ROOT, "remotion", "story", "public");
 const POSTED = path.join(STATE_DIR, "story-reels-posted.json");
 const GO = process.argv.includes("--go");
 const VOICE = !process.argv.includes("--no-voice");
-const VOICE_NAME = "bm_george";
+// af_heart = calm, natural American-English female — replaces the British
+// bm_george voice the audience found too stiff.
+const VOICE_NAME = "af_heart";
 
 const JUNK = /\b(?:price in pakistan|specifications?|exchange rates?|currency rates?|gold (?:price|rate)s?|weather|forecast|cricket|psl|match)\b|\bdollar at rs/i;
 
@@ -56,7 +58,7 @@ function delayLabel(ms) {
 
 async function pickStory() {
   const since = new Date(Date.now() - 30 * 3600 * 1000).toISOString();
-  const stories = await rest(`stories?select=id,title,topic,slug,published_at,editorial_score,importance_score,editorial_flag,image_url&published_at=gte.${since}&editorial_score=gte.7&order=editorial_score.desc,importance_score.desc&limit=40`);
+  const stories = await rest(`stories?select=id,title,topic,slug,published_at,editorial_score,importance_score,editorial_flag,image_url,ai_summary,key_points&published_at=gte.${since}&editorial_score=gte.7&order=editorial_score.desc,importance_score.desc&limit=40`);
   const reeled = new Set((await rest("reel_posts?select=story_id")).map((r) => r.story_id));
   let local = [];
   try { local = JSON.parse(fs.readFileSync(POSTED, "utf8")); } catch { /* none yet */ }
@@ -65,7 +67,7 @@ async function pickStory() {
   const candidates = stories.filter((s) => !s.editorial_flag && !reeled.has(s.id) && !JUNK.test(s.title) && s.topic !== "Sports");
   if (!candidates.length) return null;
   const ids = candidates.map((s) => s.id).join(",");
-  const covs = await rest(`coverages?select=story_id,source_id,published_at,url&story_id=in.(${ids})`);
+  const covs = await rest(`coverages?select=story_id,source_id,published_at,url,headline&story_id=in.(${ids})`);
   const byStory = {};
   for (const c of covs) (byStory[c.story_id] ??= []).push(c);
   const score = (s) => new Set((byStory[s.id] || []).map((c) => c.source_id)).size * 10 + s.editorial_score;
@@ -76,18 +78,40 @@ async function pickStory() {
 
 function buildProps(story, coverages, outletDir, factCheck, musicFile) {
   const firstBySource = new Map();
+  const headlineBySource = new Map();
   for (const c of coverages) {
     const t = c.published_at ? Date.parse(c.published_at) : Infinity;
-    if (!firstBySource.has(c.source_id) || t < firstBySource.get(c.source_id)) firstBySource.set(c.source_id, t);
+    if (!firstBySource.has(c.source_id) || t < firstBySource.get(c.source_id)) {
+      firstBySource.set(c.source_id, t);
+      if (c.headline) headlineBySource.set(c.source_id, c.headline);
+    }
   }
   const ordered = [...firstBySource.entries()].sort((a, b) => a[1] - b[1]);
   const t0 = ordered[0]?.[1] ?? Date.now();
   const outlets = ordered.map(([id, t]) => {
     const info = outletDir[id] || { name: prettyId(id), leaning: "unknown" };
-    return { name: info.name, leaning: info.leaning, delayLabel: ordered.length > 1 && Number.isFinite(t) ? delayLabel(t - t0) : null };
+    const hl = headlineBySource.get(id) || null;
+    return {
+      name: info.name,
+      leaning: info.leaning,
+      delayLabel: ordered.length > 1 && Number.isFinite(t) ? delayLabel(t - t0) : null,
+      // Outlet's own headline (may differ from the main story title)
+      outletHeadline: hl && hl !== story.title ? hl.slice(0, 100) : null,
+    };
   });
+
+  // Build summary text: prefer key_points array, fall back to ai_summary
+  let summaryText = null;
+  const kp = story.key_points;
+  if (Array.isArray(kp) && kp.length) {
+    summaryText = kp.slice(0, 3).map((p, i) => `${i + 1}. ${p}`).join("  ");
+  } else if (story.ai_summary) {
+    summaryText = story.ai_summary.slice(0, 220);
+  }
+
   return {
     headline: story.title.length > 120 ? story.title.slice(0, 117) + "…" : story.title,
+    summaryText,
     topic: story.topic || "Pakistan",
     dateLabel: new Date(story.published_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
     outlets,
@@ -122,16 +146,49 @@ const listJoin = (a) => (a.length <= 1 ? a.join("") : `${a.slice(0, -1).join(", 
 function narration(props) {
   const n = props.totalOutlets;
   const names = props.outlets.map((o) => o.name);
+
+  // Hook: grab the first key point or first sentence of summary as a punchy opener.
+  let hookLine;
+  if (props.summaryText) {
+    // Pull just the first key point (before "  2." or period after 60 chars)
+    const first = props.summaryText.replace(/^\d+\.\s*/, "").split(/\.\s+|\s{2,}/)[0];
+    hookLine = first.length > 20 ? speak(first) : speak(props.headline);
+  } else {
+    hookLine = speak(props.headline);
+  }
+  hookLine = hookLine.slice(0, 140);
+
+  // Head: what happened (summary or headline)
+  let headLine;
+  if (props.summaryText) {
+    // Take first two sentences / key points
+    const pts = props.summaryText.replace(/^\d+\.\s*/, "").split(/\.\s+|\s{2,}|\d+\.\s+/).filter(Boolean).slice(0, 2);
+    headLine = pts.map(speak).join(". ") + ".";
+  } else {
+    headLine = speak(props.headline) + ".";
+  }
+
+  // Who/what scene: what each outlet specifically said
+  let whoLine;
+  const withHl = props.outlets.slice(0, 4).filter((o) => o.outletHeadline);
+  if (withHl.length >= 2) {
+    whoLine = withHl.slice(0, 3).map((o) =>
+      `${o.name} says: ${speak(o.outletHeadline)}.`
+    ).join("  ");
+  } else if (n > 1) {
+    whoLine = `${names[0]} broke the story. ${n > 5 ? names.slice(1, 4).join(", ") + " and others" : listJoin(names.slice(1, 4))} followed.`;
+  } else {
+    whoLine = `${names[0]} is the only outlet covering this so far.`;
+  }
+
   const seg = {
-    hook: n > 1 ? `${NUM[n] ?? n} outlets covered this story. Who said what?` : `Reported by ${names[0]}. Here's what we know.`,
-    head: `According to ${n > 1 ? "Pakistani media" : names[0]}, ${lowerFirst(speak(props.headline))}.`,
-    who: n > 1
-      ? `${names[0]} reported it first. ${n > 5 ? names.slice(1, 5).join(", ") + " and others" : listJoin(names.slice(1, 5))} followed.`
-      : `So far, only ${names[0]} has reported this.`,
-    cta: "See every side. Check any WhatsApp forward for free, at sach dot com slash app.",
+    hook: hookLine,
+    head: headLine,
+    who: whoLine,
+    cta: "See every side of Pakistan's news. Check any WhatsApp forward for free at sachhh dot com slash app.",
   };
   if (props.factCheck) {
-    seg.fc = `This has already been fact-checked by ${props.factCheck.publisher}.${props.factCheck.rating ? ` They rated it ${props.factCheck.rating}.` : ""}`;
+    seg.fc = `This has been fact-checked by ${props.factCheck.publisher}.${props.factCheck.rating ? ` They rated it ${props.factCheck.rating}.` : ""}`;
   }
   return seg;
 }

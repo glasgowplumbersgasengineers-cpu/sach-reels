@@ -12,9 +12,11 @@ export type Leaning = "government" | "opposition" | "establishment" | "anti-esta
 
 export interface StoryReelProps {
   headline: string;
+  /** AI summary / key points bullet text — shown below the headline. */
+  summaryText?: string | null;
   topic: string;
   dateLabel: string;
-  outlets: { name: string; leaning: Leaning; delayLabel: string | null }[];
+  outlets: { name: string; leaning: Leaning; delayLabel: string | null; outletHeadline?: string | null }[];
   totalOutlets: number;
   factCheck: { publisher: string; rating: string | null } | null;
   musicFile: string | null;
@@ -135,9 +137,15 @@ const Headline: React.FC<{ props: StoryReelProps }> = ({ props }) => {
           return <span key={i} style={{ opacity: o }}>{w} </span>;
         })}
       </div>
-      <div style={{ ...fadeUp(frame, 40, fps), marginTop: 44, fontFamily: INTER, fontWeight: 500, fontSize: 32, color: MUTED }}>
-        Headline as reported by {props.totalOutlets > 1 ? "Pakistani media" : props.outlets[0]?.name}
-      </div>
+      {props.summaryText ? (
+        <div style={{ ...fadeUp(frame, 44, fps), marginTop: 32, fontFamily: INTER, fontWeight: 500, fontSize: 30, color: MUTED, lineHeight: 1.55 }}>
+          {props.summaryText.slice(0, 200)}
+        </div>
+      ) : (
+        <div style={{ ...fadeUp(frame, 40, fps), marginTop: 44, fontFamily: INTER, fontWeight: 500, fontSize: 32, color: MUTED }}>
+          Headline as reported by {props.totalOutlets > 1 ? "Pakistani media" : props.outlets[0]?.name}
+        </div>
+      )}
     </AbsoluteFill>
   );
 };
@@ -156,21 +164,31 @@ const WhoReported: React.FC<{ props: StoryReelProps }> = ({ props }) => {
         const lean = LEANING[o.leaning] ?? LEANING.unknown;
         return (
           <div key={o.name} style={{
-            ...fadeUp(frame, 10 + i * 8, fps), display: "flex", alignItems: "center", justifyContent: "space-between",
-            background: "rgba(255,255,255,0.05)", borderRadius: 22, padding: "26px 30px", marginBottom: 18,
+            ...fadeUp(frame, 10 + i * 8, fps),
+            background: "rgba(255,255,255,0.05)", borderRadius: 22, padding: "20px 28px", marginBottom: 16,
             borderLeft: `8px solid ${lean.color}`,
           }}>
-            <div>
-              <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 44, color: TEXT }}>{o.name}</div>
-              {o.leaning !== "unknown" && (
-                <div style={{ fontFamily: INTER, fontWeight: 500, fontSize: 28, color: lean.color, marginTop: 4 }}>{lean.label}</div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div>
+                <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 40, color: TEXT }}>{o.name}</div>
+                {o.leaning !== "unknown" && (
+                  <div style={{ fontFamily: INTER, fontWeight: 500, fontSize: 24, color: lean.color, marginTop: 2 }}>{lean.label}</div>
+                )}
+              </div>
+              {o.delayLabel && (
+                <div style={{
+                  fontFamily: INTER, fontWeight: 700, fontSize: 26, color: o.delayLabel === "First" ? BG : MUTED,
+                  background: o.delayLabel === "First" ? GREEN : "transparent", borderRadius: 999, padding: "6px 18px", flexShrink: 0,
+                }}>{o.delayLabel}</div>
               )}
             </div>
-            {o.delayLabel && (
+            {o.outletHeadline && (
               <div style={{
-                fontFamily: INTER, fontWeight: 700, fontSize: 28, color: o.delayLabel === "First" ? BG : MUTED,
-                background: o.delayLabel === "First" ? GREEN : "transparent", borderRadius: 999, padding: "8px 20px",
-              }}>{o.delayLabel}</div>
+                fontFamily: INTER, fontWeight: 500, fontSize: 26, color: "rgba(244,247,245,0.75)",
+                marginTop: 10, lineHeight: 1.4, fontStyle: "italic",
+              }}>
+                "{o.outletHeadline}"
+              </div>
             )}
           </div>
         );
