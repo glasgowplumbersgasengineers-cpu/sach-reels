@@ -14,8 +14,8 @@ import { ROOT, OUT_DIR, STATE_DIR, CHROME } from "./config.mjs";
 const SUPABASE = "https://ravxdhdlvsnmcywhoczb.supabase.co";
 const PUBLISHABLE = "sb_publishable_8n_AsELzjF9yWiBk216O7w_fet8fmev";
 const CREDS = "D:/master-credentials.json";
-const SACH_SRC = "D:/SACH/src/data";
-const MUSIC_DIR = "D:/1ps-motion-studio/music/pixabay";
+const SACH_SRC = fs.existsSync("D:/SACH/src/data") ? "D:/SACH/src/data" : path.join(ROOT, "assets", "data");
+const MUSIC_DIR = fs.existsSync("D:/1ps-motion-studio/music/pixabay") ? "D:/1ps-motion-studio/music/pixabay" : path.join(ROOT, "assets", "music");
 const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617623.mp3", "ambient-soft-495878.mp3", "corporate-technology-602443.mp3"];
 const STORY_ENTRY = path.join(ROOT, "remotion", "story", "index.ts");
 const STORY_PUBLIC = path.join(ROOT, "remotion", "story", "public");
@@ -37,10 +37,15 @@ async function rest(pathAndQuery) {
 function loadOutletDirectory() {
   const dir = {};
   // Names for every scraped outlet; leanings only from the site's published ratings.
-  const scraper = fs.readFileSync("D:/SACH/supabase/functions/scrape-news/index.ts", "utf8");
-  for (const m of scraper.matchAll(/\{ id: "([^"]+)", name: "([^"]+)"/g)) dir[m[1]] = { name: m[2], leaning: "unknown" };
+  const scraperPath = "D:/SACH/supabase/functions/scrape-news/index.ts";
+  if (fs.existsSync(scraperPath)) {
+    const scraper = fs.readFileSync(scraperPath, "utf8");
+    for (const m of scraper.matchAll(/\{ id: "([^"]+)", name: "([^"]+)"/g)) dir[m[1]] = { name: m[2], leaning: "unknown" };
+  }
   for (const f of ["sources.ts", "international-sources.ts"]) {
-    const txt = fs.readFileSync(path.join(SACH_SRC, f), "utf8");
+    const p = path.join(SACH_SRC, f);
+    if (!fs.existsSync(p)) continue;
+    const txt = fs.readFileSync(p, "utf8");
     for (const m of txt.matchAll(/id:\s*"([^"]+)",\s*name:\s*"([^"]+)"[\s\S]*?bias:\s*"([^"]+)"/g)) {
       dir[m[1]] = { name: m[2], leaning: m[3] };
     }
@@ -241,7 +246,7 @@ async function fetchPhoto(story, coverages) {
 }
 
 async function publish(out, caption, storyId) {
-  const admin = JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
+  const admin = process.env.SACH_ADMIN_SECRET || JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
   console.log(`Uploading + posting (${Math.round(fs.statSync(out).size / 1024)} KB)...`);
   const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, {
     method: "POST",
@@ -283,6 +288,8 @@ try {
 } catch { /* optional */ }
 
 fs.mkdirSync(STORY_PUBLIC, { recursive: true });
+fs.mkdirSync(OUT_DIR, { recursive: true });
+fs.mkdirSync(STATE_DIR, { recursive: true });
 const track = MUSIC_TRACKS[new Date().getDate() % MUSIC_TRACKS.length];
 let musicFile = null;
 if (fs.existsSync(path.join(MUSIC_DIR, track))) {
