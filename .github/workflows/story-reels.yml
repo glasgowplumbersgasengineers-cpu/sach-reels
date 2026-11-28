@@ -41,7 +41,7 @@ jobs:
         run: pip install kokoro soundfile numpy
 
       - name: Node deps
-        run: npm ci || npm install
+        run: npm install && npm install @remotion/google-fonts --no-save
 
       - name: Render and post Story Reel
         env:
