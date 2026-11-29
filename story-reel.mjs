@@ -7,6 +7,7 @@
 import { bundle } from "@remotion/bundler";
 import { renderMedia, selectComposition } from "@remotion/renderer";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { spawnSync } from "child_process";
 import { ROOT, OUT_DIR, STATE_DIR, CHROME } from "./config.mjs";
@@ -313,7 +314,7 @@ const browserExecutable = fs.existsSync(CHROME) ? CHROME : undefined;
 const composition = await selectComposition({ serveUrl, id: "StoryReel", inputProps: props, browserExecutable, chromiumOptions: { gl: "angle" } });
 await renderMedia({
   composition, serveUrl, codec: "h264", outputLocation: out, inputProps: props,
-  browserExecutable, chromiumOptions: { gl: "angle" }, concurrency: 4,
+  browserExecutable, chromiumOptions: { gl: "angle" }, concurrency: Math.min(4, os.cpus().length),
   onProgress: ({ progress }) => process.stdout.write(`\r  rendering ${Math.round(progress * 100)}%   `),
 });
 fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ story_id: story.id, props, caption, out, rendered: new Date().toISOString() }, null, 2));
