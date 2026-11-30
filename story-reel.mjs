@@ -191,7 +191,7 @@ function narration(props) {
     hook: hookLine,
     head: headLine,
     who: whoLine,
-    cta: "See every side of Pakistan's news. Check any WhatsApp forward for free at sachhh dot com slash app.",
+    cta: "See every side of Pakistan's news. Check any WhatsApp forward for free at such dot com slash app.",
   };
   if (props.factCheck) {
     seg.fc = `This has been fact-checked by ${props.factCheck.publisher}.${props.factCheck.rating ? ` They rated it ${props.factCheck.rating}.` : ""}`;
@@ -203,41 +203,53 @@ function addVoice(props) {
   const segments = narration(props);
   const segFile = path.join(STORY_PUBLIC, "segments.json");
   fs.writeFileSync(segFile, JSON.stringify(segments));
-  const r = spawnSync("python", ["-I", path.join(ROOT, "tts_kokoro.py"), segFile, STORY_PUBLIC, VOICE_NAME], { encoding: "utf8" });
-  const line = (r.stdout || "").trim().split(/\r?\n/).pop();
+  let r = spawnSync("python", [path.join(ROOT, "tts_edge.py"), segFile, STORY_PUBLIC, "en-IN-PrabhatNeural"], { encoding: "utf8" });
+  let ext = "mp3";
+  let line = (r.stdout || "").trim().split(/\r?\n/).pop();
   let durations;
-  try { durations = JSON.parse(line); } catch { console.log(`voice failed, rendering without: ${(r.stderr || "").slice(-300)}`); return props; }
+  try {
+    durations = JSON.parse(line);
+  } catch {
+    console.log(`edge-tts failed (${(r.stderr || "").slice(-200)}), falling back to kokoro`);
+    r = spawnSync("python", ["-I", path.join(ROOT, "tts_kokoro.py"), segFile, STORY_PUBLIC, VOICE_NAME], { encoding: "utf8" });
+    ext = "wav";
+    line = (r.stdout || "").trim().split(/\r?\n/).pop();
+    try { durations = JSON.parse(line); } catch { console.log(`voice failed, rendering without: ${(r.stderr || "").slice(-300)}`); return props; }
+  }
   const MIN = { hook: 75, head: 150, who: 150, fc: 105, cta: 120 };
   const sceneFrames = {}, voice = {};
   for (const [k, sec] of Object.entries(durations)) {
     sceneFrames[k] = Math.max(MIN[k] ?? 90, Math.ceil((sec + 0.7) * 30));
-    voice[k] = `vo_${k}.wav`;
+    voice[k] = `vo_${k}.${ext}`;
   }
   return { ...props, voice, sceneFrames };
 }
 
-// Real news photo for the reel: the story's image, else the article's own
-// share image (og:image) from the outlets' links. Proxied through wsrv.nl to a
-// clean 1080x1920 JPEG.
+// Real news photo for the reel: reject Google News logos, outlet favicons, and low-res thumbnails.
+const BAD_PHOTO_RE = /(?:googleusercontent\.com|news\.google\.com|gstatic\.com|favicon|logo|placeholder|default[-_]image|brand[-_]banner|share[-_]card|og[-_]default|wp-content\/themes)/i;
+
 async function fetchPhoto(story, coverages) {
   const candidates = [];
-  if (story.image_url) candidates.push(story.image_url);
-  for (const c of coverages.slice(0, 5)) {
-    if (!c.url) continue;
+  if (story.image_url && !BAD_PHOTO_RE.test(story.image_url)) candidates.push(story.image_url);
+  for (const c of coverages.slice(0, 6)) {
+    if (!c.url || c.url.includes("news.google.com") || c.url.includes("bing.com/news")) continue;
     try {
       const html = await (await fetch(c.url, { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000) })).text();
       const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]+content=["']([^"']+)["']/i)
         || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:og:image|twitter:image)["']/i);
-      if (m) candidates.push(new URL(m[1].replace(/&amp;/g, "&"), c.url).href);
+      if (m) {
+        const resolved = new URL(m[1].replace(/&amp;/g, "&"), c.url).href;
+        if (!BAD_PHOTO_RE.test(resolved)) candidates.push(resolved);
+      }
     } catch { /* next */ }
   }
   for (const src of candidates) {
     const inner = src.includes("wsrv.nl/?url=") ? decodeURIComponent(new URL(src).searchParams.get("url") || "") : src;
-    if (!inner.startsWith("http")) continue;
+    if (!inner.startsWith("http") || BAD_PHOTO_RE.test(inner)) continue;
     try {
-      const res = await fetch(`https://wsrv.nl/?url=${encodeURIComponent(inner)}&w=1080&h=1920&fit=cover&output=jpg&q=85`, { signal: AbortSignal.timeout(15000) });
+      const res = await fetch(`https://wsrv.nl/?url=${encodeURIComponent(inner)}&w=1080&h=1920&fit=cover&output=jpg&q=88`, { signal: AbortSignal.timeout(15000) });
       const buf = Buffer.from(await res.arrayBuffer());
-      if (res.ok && (res.headers.get("content-type") || "").startsWith("image/") && buf.length > 40_000) {
+      if (res.ok && (res.headers.get("content-type") || "").startsWith("image/") && buf.length > 65_000) {
         fs.writeFileSync(path.join(STORY_PUBLIC, "photo.jpg"), buf);
         return "photo.jpg";
       }
