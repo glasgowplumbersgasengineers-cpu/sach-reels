@@ -32,6 +32,12 @@ export const Cover: React.FC<CoverProps> = ({ headline, topic, dateLabel, photo,
         </AbsoluteFill>
       ) : (
         <AbsoluteFill style={{ background: `radial-gradient(ellipse 90% 50% at 50% 35%, rgba(31,157,99,0.35), rgba(7,19,15,0) 70%), ${BG}` }}>
+          {/* grid design: fine lines + a few lit cells, same in every cover so the profile grid looks uniform */}
+          <AbsoluteFill style={{ backgroundImage: "linear-gradient(rgba(52,211,153,0.10) 2px, transparent 2px), linear-gradient(90deg, rgba(52,211,153,0.10) 2px, transparent 2px)", backgroundSize: "135px 135px", backgroundPosition: "0 0" }} />
+          {[[1, 3], [5, 2], [6, 5], [2, 6]].map(([c, r], i) => (
+            <div key={i} style={{ position: "absolute", left: c * 135 + 2, top: r * 135 + 2, width: 133, height: 133, background: i % 2 ? "rgba(52,211,153,0.14)" : "rgba(31,157,99,0.28)" }} />
+          ))}
+          <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(7,19,15,0.2) 0%, rgba(7,19,15,0) 40%, rgba(7,19,15,0.85) 62%, #07130f 75%)" }} />
           <div style={{ position: "absolute", top: 330, width: "100%", textAlign: "center", fontFamily: URDU, fontSize: 420, lineHeight: 2, color: "rgba(52,211,153,0.16)" }}>سچ</div>
         </AbsoluteFill>
       )}

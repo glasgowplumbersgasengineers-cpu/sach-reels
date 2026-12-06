@@ -113,7 +113,8 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   fs.mkdirSync(PUBLIC, { recursive: true });
   for (const f of fs.readdirSync(PUBLIC)) fs.rmSync(path.join(PUBLIC, f), { force: true });
   outlets = buildOutlets(coverages, outletDir);
-  hasPhoto = await fetchPhoto(story, coverages, path.join(PUBLIC, "photo.jpg"));
+  // No photos at all (owner): photo beats become a branded grid card, cover is a grid design.
+  hasPhoto = process.env.REEL_PHOTOS === "1" ? await fetchPhoto(story, coverages, path.join(PUBLIC, "photo.jpg")) : false;
   console.log(`Outlets: ${outlets.length} · photo: ${hasPhoto ? "yes" : "no"}`);
   // AI script when free quota is left; otherwise (or if it fails its checks) a script made
   // only of the outlets' own sentences, so reels never stop for lack of AI.

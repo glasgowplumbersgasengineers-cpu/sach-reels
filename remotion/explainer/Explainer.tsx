@@ -334,6 +334,34 @@ const PhotoVisual: React.FC<{ v: Visual; photo: string | null }> = ({ v, photo }
   );
 };
 
+
+// Photo-free beat: animated grid panel with the outlet that reported the line.
+const GRID_BG = "linear-gradient(rgba(52,211,153,0.09) 2px, transparent 2px), linear-gradient(90deg, rgba(52,211,153,0.09) 2px, transparent 2px)";
+const GridCard: React.FC<{ source?: string; index: number }> = ({ source, index }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const shift = frame * 0.6;
+  const lit = [(index * 7) % 30, (index * 11 + 4) % 30, (index * 13 + 9) % 30];
+  return (
+    <AbsoluteFill>
+      <Glow />
+      <div style={{ ...rise(frame, fps, 2), position: "absolute", top: 760, left: 64, right: 64, height: 760, borderRadius: 24, overflow: "hidden", border: `2px solid ${LINE}`, background: PANEL }}>
+        <div style={{ position: "absolute", inset: -120, backgroundImage: GRID_BG, backgroundSize: "120px 120px", transform: `translate(${shift % 120}px, ${(shift * 0.5) % 120}px)` }} />
+        <div style={{ position: "absolute", inset: 0, display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gridTemplateRows: "repeat(5, 1fr)" }}>
+          {Array.from({ length: 30 }, (_, i) => (
+            <div key={i} style={{ background: lit.includes(i) ? `rgba(52,211,153,${0.10 + 0.08 * Math.sin((frame + i * 9) / 14)})` : "transparent" }} />
+          ))}
+        </div>
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: URDU, fontSize: 300, lineHeight: 2, color: "rgba(52,211,153,0.13)" }}>سچ</div>
+        <div style={{ position: "absolute", left: 28, bottom: 28, right: 28 }}>
+          <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: 3, color: MUTED, marginBottom: 10 }}>REPORTED BY</div>
+          <Tag>{String(source || "NEWS OUTLETS").toUpperCase()}</Tag>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const OutletsVisual: React.FC<{ outlets: Outlet[]; total: number }> = ({ outlets, total }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -411,7 +439,7 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
     : v.type === "quote" ? <QuoteVisual v={v} hl={scene.highlight} />
     : v.type === "claim" ? <ClaimVisual v={v} />
     : v.type === "list" ? <ListVisual v={v} />
-    : v.type === "photo" ? <PhotoVisual v={v} photo={props.photo} />
+    : v.type === "photo" ? (props.photo ? <PhotoVisual v={v} photo={props.photo} /> : <GridCard source={scene.source} index={index} />)
     : v.type === "headlines" ? <HeadlinesVisual v={v} />
     : v.type === "outlets" ? <OutletsVisual outlets={props.outlets} total={props.totalOutlets} />
     : <StampVisual v={v} />;
