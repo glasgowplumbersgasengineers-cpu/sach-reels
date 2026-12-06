@@ -133,7 +133,7 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
     // The editor names problem lines: drop those and check again once.
     if (!reasons.length && review.ran && (review.verdict === "block" || review.score < 6)) {
       const facts = written.scenes.filter((x) => !["outlets", "headlines", "end"].includes(x.visual.type));
-      const bad = new Set(review.problems.flatMap((p) => [...String(p).matchAll(/line\s*(\d+)/gi)].map((m) => Number(m[1]) - 1)));
+      const bad = new Set(review.problems.flatMap((p) => [...String(p).matchAll(/\bline\s*(\d+)|^\s*(\d+)\s*[:.)\-]/gi)].map((m) => Number(m[1] || m[2]) - 1)));
       if (bad.size && facts.length - bad.size >= 3) {
         console.log(`  editor flagged lines ${[...bad].map((i) => i + 1).join(", ")}: dropping them`);
         const drop = new Set([...bad].map((i) => facts[i]).filter(Boolean));
