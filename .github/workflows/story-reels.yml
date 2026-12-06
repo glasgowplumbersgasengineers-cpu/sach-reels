@@ -2,11 +2,9 @@ name: SACH Explainer Reels (24/7 Cloud)
 
 # Scene-by-scene explainer reels from live SACH data, posted to Instagram.
 # Runs in GitHub's cloud, so the PC can be off. Four slots a day (PKT = UTC+5):
-# 09:00, 13:00, 17:00, 20:00 PKT. Kept to 4 because each reel uses ~20k tokens of the
-# free Groq quota (200k/day), which SACH Verify shares.
+# 09:00, 13:00, 17:00, 20:00 PKT, started on time by Supabase pg_cron job
+# "sach-reels-dispatch" (GitHub's own schedule ran hours late and skipped slots).
 on:
-  schedule:
-    - cron: "0 4,8,12,15 * * *"
   workflow_dispatch:
     inputs:
       story:
