@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  models: read   # GitHub Models: free AI fallback when the Groq quota is used up
 
 concurrency:
   group: sach-story-reels
@@ -56,6 +57,7 @@ jobs:
         env:
           SACH_ADMIN_SECRET: ${{ secrets.SACH_ADMIN_SECRET }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STORY: ${{ github.event.inputs.story }}
         run: |
           if [ -n "$STORY" ]; then node explainer-reel.mjs --story "$STORY" --go; else node explainer-reel.mjs --go; fi
