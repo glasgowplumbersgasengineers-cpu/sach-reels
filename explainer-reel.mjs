@@ -11,7 +11,8 @@ import path from "path";
 import { spawnSync } from "child_process";
 import { ROOT, OUT_DIR, STATE_DIR, CHROME, FPS } from "./config.mjs";
 import { SUPABASE, pickStory, loadOutletDirectory, buildOutlets, fetchPhoto } from "./lib/story-data.mjs";
-import { writeScript } from "./lib/reel-script.mjs";
+import { writeScript, buildMaterial } from "./lib/reel-script.mjs";
+import { checkRules, aiReview } from "./lib/reel-qa.mjs";
 import { extractiveScript } from "./lib/extractive-script.mjs";
 import { buildMaps } from "./lib/reel-maps.mjs";
 import { buildHashtags } from "./lib/hashtags.mjs";
@@ -93,7 +94,15 @@ if (postFile) {
 // ── render ──
 // Try up to 3 stories: a story whose script can't pass the fact check is skipped, not posted.
 const outletDir = loadOutletDirectory(ROOT);
-const tried = new Set();
+// Stories the quality gate turned down recently are not retried.
+const REJECTED = path.join(STATE_DIR, "story-reels-rejected.json");
+let rejected = [];
+try { rejected = JSON.parse(fs.readFileSync(REJECTED, "utf8")).filter((r) => Date.now() - Date.parse(r.at) < 48 * 3600 * 1000); } catch { /* none yet */ }
+function reject(id, title, reasons) {
+  rejected.unshift({ story_id: id, title, reasons, at: new Date().toISOString() });
+  fs.writeFileSync(REJECTED, JSON.stringify(rejected.slice(0, 100), null, 2));
+}
+const tried = new Set(arg("--story") ? [] : rejected.map((r) => r.story_id));
 let story, coverages, outlets, hasPhoto, written;
 for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++) {
   const picked = await pickStory(POSTED, arg("--story"), tried);
@@ -116,8 +125,33 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
     try { written = extractiveScript(story, coverages, outletDir, outlets, hasPhoto); }
     catch (e) { console.log(`No-AI script not possible for this story: ${e.message}`); }
   }
+  // Quality gate, part 1 (before spending minutes on rendering): hard rules + AI editor.
+  if (written) {
+    const material = buildMaterial(story, coverages, outletDir);
+    let reasons = checkRules({ scenes: written.scenes, material });
+    let review = await aiReview({ story, scenes: written.scenes });
+    // The editor names problem lines: drop those and check again once.
+    if (!reasons.length && review.ran && (review.verdict === "block" || review.score < 6)) {
+      const facts = written.scenes.filter((x) => !["outlets", "headlines", "end"].includes(x.visual.type));
+      const bad = new Set(review.problems.flatMap((p) => [...String(p).matchAll(/line\s*(\d+)/gi)].map((m) => Number(m[1]) - 1)));
+      if (bad.size && facts.length - bad.size >= 3) {
+        console.log(`  editor flagged lines ${[...bad].map((i) => i + 1).join(", ")}: dropping them`);
+        const drop = new Set([...bad].map((i) => facts[i]).filter(Boolean));
+        written = { ...written, scenes: written.scenes.filter((x) => !drop.has(x)) };
+        reasons = checkRules({ scenes: written.scenes, material });
+        review = await aiReview({ story, scenes: written.scenes });
+      }
+    }
+    console.log(`Quality check: rules ${reasons.length ? "FAILED" : "ok"}; AI editor ${review.ran ? `${review.verdict} ${review.score}/10` : "not available"}`);
+    for (const r of reasons) console.log(`  rule: ${r}`);
+    for (const p of review.problems || []) console.log(`  editor: ${p}`);
+    if (reasons.length || (review.ran && (review.verdict === "block" || review.score < 6))) {
+      reject(story.id, story.title, [...reasons, ...(review.problems || [])]);
+      written = null;
+    }
+  }
 }
-if (!written) { console.log("No story with 4+ outlets and enough checkable reporting for a reel right now."); process.exit(0); }
+if (!written) { console.log("No story right now that passes the quality rules (3+ outlets, enough clear reporting)."); process.exit(0); }
 const { scenes: drafted, captionHook, model } = written;
 // "Same story, their headlines": each outlet's own headline, when they differ.
 {
@@ -196,5 +230,15 @@ if (ln.status === 0) fs.renameSync(tmp, out); else console.log(`loudness pass sk
 fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ story_id: story.id, caption, out, cover, scenes: scenes.map(({ say, visual }) => ({ say, type: visual.type })), rendered: new Date().toISOString() }, null, 2));
 console.log(`\n✓ ${out} (${(composition.durationInFrames / FPS).toFixed(1)}s)\n\nCaption:\n${caption}\n`);
 
+// Quality gate, part 2: the finished video (length, black or frozen screen, silence, photos).
+{
+  const reasons = checkRules({ scenes, material: buildMaterial(story, coverages, outletDir), images: gallery.images, file: out });
+  if (reasons.length) {
+    console.log(`Quality check on the video FAILED, not posting:\n  ${reasons.join("\n  ")}`);
+    reject(story.id, story.title, reasons);
+    process.exit(0);
+  }
+  console.log("Quality check on the video: ok");
+}
 if (!process.argv.includes("--go")) { console.log("[render only] pass --go to post."); process.exit(0); }
 await publish(out, caption, story.id, cover);
