@@ -1,9 +1,18 @@
-name: SACH Story Reels (24/7 Cloud)
+name: SACH Explainer Reels (24/7 Cloud)
 
+# Scene-by-scene explainer reels from live SACH data, posted to Instagram.
+# Runs in GitHub's cloud, so the PC can be off. Four slots a day (PKT = UTC+5):
+# 09:00, 13:00, 17:00, 20:00 PKT. Kept to 4 because each reel uses ~20k tokens of the
+# free Groq quota (200k/day), which SACH Verify shares.
 on:
   schedule:
-    - cron: "0 */2 * * *"   # Every 2 hours in GitHub Actions — PC can be off
+    - cron: "0 4,8,12,15 * * *"
   workflow_dispatch:
+    inputs:
+      story:
+        description: "Story id to render instead of auto-picking (optional)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -13,46 +22,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  story-reel:
+  explainer:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: System deps (ffmpeg + Chrome libs for Remotion + espeak-ng for Kokoro)
+      - name: System deps (ffmpeg + Chrome libs for Remotion)
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg espeak-ng \
+          sudo apt-get install -y ffmpeg \
             libnss3 libdbus-1-3 libatk1.0-0 libgbm1 libasound2t64 \
             libxss1 libgtk-3-0 libx11-xcb1 libdrm2 libxcomposite1 \
             libxdamage1 libxrandr2 libxkbcommon0 libpango-1.0-0 libcairo2 || \
-          sudo apt-get install -y ffmpeg espeak-ng libnss3 libdbus-1-3 libatk1.0-0 libgbm1 libasound2
+          sudo apt-get install -y ffmpeg libnss3 libdbus-1-3 libatk1.0-0 libgbm1 libasound2
 
-      - name: Python deps (Edge Neural TTS)
+      - name: Python deps (Edge neural TTS with word timings)
         run: pip install edge-tts soundfile numpy
 
       - name: Node deps
-        run: npm install
+        run: npm ci || npm install
 
-      - name: Render and post Story Reel
+      - name: Render and post explainer reel
         env:
           SACH_ADMIN_SECRET: ${{ secrets.SACH_ADMIN_SECRET }}
-        run: node story-reel.mjs --go
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          STORY: ${{ github.event.inputs.story }}
+        run: |
+          if [ -n "$STORY" ]; then node explainer-reel.mjs --story "$STORY" --go; else node explainer-reel.mjs --go; fi
 
-      - name: Persist posted state
+      - name: Persist state (posted reels, geocode cache)
         if: ${{ always() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add state/story-reels-posted.json || true
-          git commit -m "chore: update story reels state [skip ci]" || echo "no state change"
+          git add state/story-reels-posted.json state/geocache.json || true
+          git commit -m "chore: update reel state [skip ci]" || echo "no state change"
+          git pull --rebase -q || true
           git push || echo "nothing to push"

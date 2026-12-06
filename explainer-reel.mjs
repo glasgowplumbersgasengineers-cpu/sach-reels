@@ -1,0 +1,151 @@
+// explainer-reel.mjs — scene-by-scene explainer reel from live SACH data.
+//   node explainer-reel.mjs                    render the best story right now (out/explainer-*.mp4)
+//   node explainer-reel.mjs --story <id>       render a specific story
+//   node explainer-reel.mjs --go               render and post to Instagram
+//   node explainer-reel.mjs --post out/x.json  post an already-rendered reel
+import { bundle } from "@remotion/bundler";
+import { renderMedia, selectComposition } from "@remotion/renderer";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { spawnSync } from "child_process";
+import { ROOT, OUT_DIR, STATE_DIR, CHROME, FPS } from "./config.mjs";
+import { SUPABASE, pickStory, loadOutletDirectory, buildOutlets, fetchPhoto } from "./lib/story-data.mjs";
+import { writeScript } from "./lib/reel-script.mjs";
+import { buildMaps } from "./lib/reel-maps.mjs";
+import { buildHashtags } from "./lib/hashtags.mjs";
+
+// ANGLE is the right GL backend on Windows; on Linux (GitHub Actions) let Remotion pick.
+const GL = process.platform === "win32" ? { gl: "angle" } : {};
+const ENTRY = path.join(ROOT, "remotion", "explainer", "index.ts");
+const PUBLIC = path.join(ROOT, "remotion", "explainer", "public");
+const POSTED = path.join(STATE_DIR, "story-reels-posted.json");
+const GEOCACHE = path.join(STATE_DIR, "geocache.json");
+const CREDS = "D:/master-credentials.json";
+const MUSIC_DIR = fs.existsSync("D:/1ps-motion-studio/music/pixabay") ? "D:/1ps-motion-studio/music/pixabay" : path.join(ROOT, "assets", "music");
+const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617623.mp3", "ambient-soft-495878.mp3", "corporate-technology-602443.mp3"];
+const VOICE = "en-IN-PrabhatNeural";
+const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null; };
+
+async function publish(out, caption, storyId) {
+  const admin = process.env.SACH_ADMIN_SECRET || JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
+  console.log(`Uploading + posting (${Math.round(fs.statSync(out).size / 1024)} KB)...`);
+  const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-sach-admin": admin },
+    body: JSON.stringify({ video_base64: fs.readFileSync(out).toString("base64"), caption, story_id: storyId }),
+  });
+  const result = await res.json();
+  console.log(JSON.stringify(result));
+  if (!result.success) process.exit(1);
+  let posted = [];
+  try { posted = JSON.parse(fs.readFileSync(POSTED, "utf8")); } catch { /* first */ }
+  posted.unshift({ story_id: storyId, ig_media_id: result.ig_media_id, permalink: result.permalink, posted_at: new Date().toISOString() });
+  fs.writeFileSync(POSTED, JSON.stringify(posted.slice(0, 200), null, 2));
+}
+
+function buildCaption(story, scenes, outlets, hook) {
+  const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]/g, "") === b.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const facts = scenes.filter((s) => !["end", "outlets"].includes(s.visual.type) && !same(s.say, hook)).map((s) => (/[.!?]$/.test(s.say) ? s.say : `${s.say}.`));
+  const names = outlets.slice(0, 4).map((o) => o.name);
+  return [
+    `${/[.!?]$/.test(hook) ? hook : `${hook}.`} No spin. 👇`,
+    facts.join(" "),
+    `🗞 Reported by: ${names.join(", ")}${outlets.length > names.length ? ` + ${outlets.length - names.length} more` : ""}. Claims are as reported by these outlets and the people quoted.`,
+    `🔗 Every outlet's version: sachhh.com/story/${story.slug || story.id}`,
+    `✅ Check any WhatsApp forward free: sachhh.com/app`,
+    "Follow for every side of Pakistan's news. Share it with someone who only sees one side.",
+    `${buildHashtags(story.title || "", story.topic || "")} #Reels`,
+  ].join("\n\n");
+}
+
+// Narration per scene with word timings; scene length follows the voice.
+function addVoice(scenes) {
+  const input = scenes.map((s, i) => ({ key: `s${i}`, text: s.say }));
+  const inFile = path.join(PUBLIC, "scenes.json");
+  fs.writeFileSync(inFile, JSON.stringify(input));
+  const r = spawnSync("python", [path.join(ROOT, "tts_words.py"), inFile, PUBLIC, VOICE], { encoding: "utf8", cwd: ROOT });
+  const line = (r.stdout || "").trim().split(/\r?\n/).pop();
+  let tts;
+  try { tts = JSON.parse(line); } catch { throw new Error(`voice failed: ${(r.stderr || "").slice(-400)}`); }
+  return scenes.map((s, i) => {
+    const t = tts[`s${i}`];
+    const spoken = t.words.length ? t.words[t.words.length - 1].e : t.duration;
+    const min = s.visual.type === "map" ? 3.2 : 2.2;
+    const tail = s.visual.type === "end" ? 1.8 : 0.35;
+    return { ...s, vo: t.file, words: t.words, frames: Math.ceil(Math.max(min, spoken + tail) * FPS) };
+  });
+}
+
+// ── post a rendered reel ──
+const postFile = arg("--post");
+if (postFile) {
+  const meta = JSON.parse(fs.readFileSync(postFile, "utf8"));
+  await publish(meta.out, meta.caption, meta.story_id);
+  process.exit(0);
+}
+
+// ── render ──
+// Try up to 3 stories: a story whose script can't pass the fact check is skipped, not posted.
+const outletDir = loadOutletDirectory(ROOT);
+const tried = new Set();
+let story, coverages, outlets, hasPhoto, written;
+for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++) {
+  const picked = await pickStory(POSTED, arg("--story"), tried);
+  if (!picked) break;
+  ({ story, coverages } = picked);
+  tried.add(story.id);
+  console.log(`Story: ${story.title} (${story.topic}, importance ${story.importance_score}, ${coverages.length} articles)`);
+  fs.mkdirSync(PUBLIC, { recursive: true });
+  for (const f of fs.readdirSync(PUBLIC)) fs.rmSync(path.join(PUBLIC, f), { force: true });
+  outlets = buildOutlets(coverages, outletDir);
+  hasPhoto = await fetchPhoto(story, coverages, path.join(PUBLIC, "photo.jpg"));
+  console.log(`Outlets: ${outlets.length} · photo: ${hasPhoto ? "yes" : "no"}`);
+  try { written = await writeScript(story, coverages, outletDir, outlets, hasPhoto); }
+  catch (e) { console.log(`Script rejected for this story: ${e.message}`); }
+}
+if (!written) { console.log("No story with 4+ outlets and enough checkable reporting for a reel right now."); process.exit(0); }
+const { scenes: drafted, captionHook, model } = written;
+console.log(`Script (${model}): ${drafted.length} scenes`);
+drafted.forEach((s, i) => console.log(`  ${String(i + 1).padStart(2)} [${s.visual.type}] ${s.say}`));
+
+const mapped = await buildMaps(drafted, GEOCACHE);
+const maps = {};
+mapped.forEach((s, i) => { if (s.visual.type === "map") { maps[i] = s.visual.shapes; delete s.visual.shapes; } });
+if (Object.keys(maps).length) fs.writeFileSync(path.join(PUBLIC, "maps.json"), JSON.stringify(maps));
+
+console.log("Generating narration...");
+const scenes = addVoice(mapped);
+
+const track = MUSIC_TRACKS[new Date().getDate() % MUSIC_TRACKS.length];
+let music = null;
+if (fs.existsSync(path.join(MUSIC_DIR, track))) { fs.copyFileSync(path.join(MUSIC_DIR, track), path.join(PUBLIC, "music.mp3")); music = "music.mp3"; }
+
+const props = {
+  scenes, outlets, totalOutlets: outlets.length, music,
+  photo: hasPhoto ? "photo.jpg" : null,
+  mapsFile: Object.keys(maps).length ? "maps.json" : null,
+  dateLabel: new Date(story.published_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }),
+};
+const caption = buildCaption(story, scenes, outlets, captionHook);
+const slug = (story.slug || story.id).slice(0, 60);
+const out = path.join(OUT_DIR, `explainer-${slug}.mp4`);
+
+console.log("Bundling...");
+const serveUrl = await bundle({ entryPoint: ENTRY, publicDir: PUBLIC });
+const browserExecutable = fs.existsSync(CHROME) ? CHROME : undefined;
+const composition = await selectComposition({ serveUrl, id: "Explainer", inputProps: props, browserExecutable, chromiumOptions: GL });
+await renderMedia({
+  composition, serveUrl, codec: "h264", outputLocation: out, inputProps: props,
+  browserExecutable, chromiumOptions: GL, concurrency: Math.min(4, os.cpus().length),
+  onProgress: ({ progress }) => process.stdout.write(`\r  rendering ${Math.round(progress * 100)}%   `),
+});
+// Instagram plays reels around -14 LUFS; bring the mix up to that without clipping.
+const tmp = out.replace(/\.mp4$/, ".loud.mp4");
+const ln = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", tmp], { encoding: "utf8" });
+if (ln.status === 0) fs.renameSync(tmp, out); else console.log(`loudness pass skipped: ${(ln.stderr || "").slice(-200)}`);
+fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ story_id: story.id, caption, out, scenes: scenes.map(({ say, visual }) => ({ say, type: visual.type })), rendered: new Date().toISOString() }, null, 2));
+console.log(`\n✓ ${out} (${(composition.durationInFrames / FPS).toFixed(1)}s)\n\nCaption:\n${caption}\n`);
+
+if (!process.argv.includes("--go")) { console.log("[render only] pass --go to post."); process.exit(0); }
+await publish(out, caption, story.id);

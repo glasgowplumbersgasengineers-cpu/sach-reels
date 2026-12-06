@@ -1,0 +1,30 @@
+{
+ "reko diq|pakistan": {
+  "lat": 28.9708004,
+  "lon": 62.4333
+ },
+ "australia|": {
+  "lat": -24.7761086,
+  "lon": 134.755
+ },
+ "lahore|pakistan": {
+  "lat": 31.5656822,
+  "lon": 74.3141829
+ },
+ "chagai|pakistan": {
+  "lat": 28.8862314,
+  "lon": 63.441521
+ },
+ "quetta|": {
+  "lat": 30.1916268,
+  "lon": 67.0007561
+ },
+ "quetta|pakistan": {
+  "lat": 30.1916268,
+  "lon": 67.0007561
+ },
+ "khyber pakhtunkhwa|pakistan": {
+  "lat": 33.712802,
+  "lon": 71.2678805
+ }
+}
