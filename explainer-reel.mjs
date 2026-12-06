@@ -4,7 +4,7 @@
 //   node explainer-reel.mjs --go               render and post to Instagram
 //   node explainer-reel.mjs --post out/x.json  post an already-rendered reel
 import { bundle } from "@remotion/bundler";
-import { renderMedia, selectComposition } from "@remotion/renderer";
+import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -27,13 +27,16 @@ const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617
 const VOICE = "en-IN-PrabhatNeural";
 const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null; };
 
-async function publish(out, caption, storyId) {
+async function publish(out, caption, storyId, cover) {
   const admin = process.env.SACH_ADMIN_SECRET || JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
   console.log(`Uploading + posting (${Math.round(fs.statSync(out).size / 1024)} KB)...`);
   const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-sach-admin": admin },
-    body: JSON.stringify({ video_base64: fs.readFileSync(out).toString("base64"), caption, story_id: storyId }),
+    body: JSON.stringify({
+      video_base64: fs.readFileSync(out).toString("base64"), caption, story_id: storyId,
+      ...(cover && fs.existsSync(cover) ? { cover_base64: fs.readFileSync(cover).toString("base64") } : {}),
+    }),
   });
   const result = await res.json();
   console.log(JSON.stringify(result));
@@ -81,7 +84,7 @@ function addVoice(scenes) {
 const postFile = arg("--post");
 if (postFile) {
   const meta = JSON.parse(fs.readFileSync(postFile, "utf8"));
-  await publish(meta.out, meta.caption, meta.story_id);
+  await publish(meta.out, meta.caption, meta.story_id, meta.cover);
   process.exit(0);
 }
 
@@ -140,12 +143,24 @@ await renderMedia({
   browserExecutable, chromiumOptions: GL, concurrency: Math.min(4, os.cpus().length),
   onProgress: ({ progress }) => process.stdout.write(`\r  rendering ${Math.round(progress * 100)}%   `),
 });
+// Branded grid cover (Instagram otherwise picks a frame, often the plain green end card).
+const cover = out.replace(/\.mp4$/, ".cover.jpg");
+try {
+  const coverProps = {
+    headline: String(story.title).replace(/\s+/g, " ").trim().slice(0, 120),
+    topic: story.topic || "Pakistan", dateLabel: props.dateLabel, photo: props.photo,
+    outlets: outlets.length, names: outlets.map((o) => o.name),
+  };
+  const coverComp = await selectComposition({ serveUrl, id: "Cover", inputProps: coverProps, browserExecutable, chromiumOptions: GL });
+  await renderStill({ composition: coverComp, serveUrl, output: cover, inputProps: coverProps, imageFormat: "jpeg", jpegQuality: 90, browserExecutable, chromiumOptions: GL });
+  console.log(`Cover: ${cover}`);
+} catch (e) { console.log(`cover render failed, Instagram will pick a frame: ${e.message}`); }
 // Instagram plays reels around -14 LUFS; bring the mix up to that without clipping.
 const tmp = out.replace(/\.mp4$/, ".loud.mp4");
 const ln = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", tmp], { encoding: "utf8" });
 if (ln.status === 0) fs.renameSync(tmp, out); else console.log(`loudness pass skipped: ${(ln.stderr || "").slice(-200)}`);
-fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ story_id: story.id, caption, out, scenes: scenes.map(({ say, visual }) => ({ say, type: visual.type })), rendered: new Date().toISOString() }, null, 2));
+fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ story_id: story.id, caption, out, cover, scenes: scenes.map(({ say, visual }) => ({ say, type: visual.type })), rendered: new Date().toISOString() }, null, 2));
 console.log(`\n✓ ${out} (${(composition.durationInFrames / FPS).toFixed(1)}s)\n\nCaption:\n${caption}\n`);
 
 if (!process.argv.includes("--go")) { console.log("[render only] pass --go to post."); process.exit(0); }
-await publish(out, caption, story.id);
+await publish(out, caption, story.id, cover);
