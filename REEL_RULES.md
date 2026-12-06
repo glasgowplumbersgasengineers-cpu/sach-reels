@@ -36,12 +36,17 @@ script is checked again once. If the AI can't run, the hard rules alone decide.
 
 ## Hard rules: the finished video (checked before posting)
 10. Length 20–70 seconds.
-11. At least 4 different photos.
+11. At least 4 different photos (only when the montage is on).
 12. No more than 1.5 s of black or empty screen.
 13. No picture frozen for more than 6 s.
 14. Audio not silent.
 
-## Photos (montage OFF by default; REEL_PHOTOS=1 turns it on)
+## Photos
+Default: no auto-picked photos. Only the story's own news photo (from the outlet's article)
+is shown, on photo scenes and as the cover. Reason: a script cannot see what is in a photo,
+so searched photos sometimes showed unrelated people.
+
+Montage (OFF; REEL_PHOTOS=1 turns it on) used these rules:
 - Outlets' own article photos first; inline photos only from inside the story body and
   only if their caption or file name shares a headline word.
 - Free-licensed photos (Openverse / Wikimedia Commons) only for multi-word names, and only
