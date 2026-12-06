@@ -64,8 +64,20 @@ async def main():
     os.makedirs(out_dir, exist_ok=True)
     build_foley(out_dir)
     result = {}
+    # The free voice service sometimes drops a connection (more often from cloud IPs):
+    # retry each scene with growing pauses instead of failing the whole reel.
     for sc in scenes:
-        result[sc["key"]] = await synth(sc, out_dir, voice)
+        for attempt in range(6):
+            try:
+                result[sc["key"]] = await synth(sc, out_dir, voice)
+                break
+            except Exception as e:
+                if attempt == 5:
+                    raise
+                wait = [3, 6, 12, 20, 30][attempt]
+                print(f"voice retry {attempt + 1} for {sc['key']} in {wait}s: {str(e)[:120]}", file=sys.stderr)
+                await asyncio.sleep(wait)
+        await asyncio.sleep(0.4)
     print(json.dumps(result))
 
 
