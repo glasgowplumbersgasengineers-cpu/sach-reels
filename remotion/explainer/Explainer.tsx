@@ -55,7 +55,7 @@ const Caption: React.FC<{ scene: Scene; big?: boolean; dark?: boolean }> = ({ sc
   return (
     <div style={{
       position: "absolute", top: big ? 520 : 250, left: 64, right: 64, fontFamily: INTER, fontWeight: 700,
-      fontSize: big ? 84 : 66, lineHeight: 1.18, color: dark ? BG : WHITE, letterSpacing: -1,
+      fontSize: big ? 84 : words.length > 22 ? 50 : words.length > 16 ? 56 : 66, lineHeight: 1.18, color: dark ? BG : WHITE, letterSpacing: -1,
       display: "flex", flexWrap: "wrap", columnGap: "0.26em", rowGap: 6,
     }}>
       {words.map((w, i) => {
@@ -291,6 +291,29 @@ const OutletsVisual: React.FC<{ outlets: Outlet[]; total: number }> = ({ outlets
   );
 };
 
+// Same story, different headlines: each outlet's own words, side by side.
+const HeadlinesVisual: React.FC<{ v: Visual }> = ({ v }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const rows: { outlet: string; headline: string; leaning?: string }[] = (v.items || []).slice(0, 4);
+  return (
+    <AbsoluteFill>
+      <Glow />
+      <div style={{ position: "absolute", top: 640, left: 64, right: 64 }}>
+        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 4, color: MINT, marginBottom: 22 }}>SAME STORY · THEIR HEADLINES</div>
+        {rows.map((r, i) => (
+          <div key={i} style={{ ...rise(frame, fps, 6 + i * 10), background: PANEL, border: `2px solid ${LINE}`, borderLeft: `8px solid ${GREEN}`, borderRadius: 14, padding: "18px 26px", marginBottom: 14 }}>
+            <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 2.5, color: MINT, marginBottom: 6 }}>
+              {r.outlet.toUpperCase()}{LEANING[r.leaning || ""] ? <span style={{ color: DIM }}> · {LEANING[r.leaning || ""]}</span> : null}
+            </div>
+            <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 34, lineHeight: 1.2, color: WHITE }}>“{r.headline}”</div>
+          </div>
+        ))}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const EndScene: React.FC<{ scene: Scene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -318,6 +341,7 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
     : v.type === "claim" ? <ClaimVisual v={v} />
     : v.type === "list" ? <ListVisual v={v} />
     : v.type === "photo" ? <PhotoVisual v={v} photo={props.photo} />
+    : v.type === "headlines" ? <HeadlinesVisual v={v} />
     : v.type === "outlets" ? <OutletsVisual outlets={props.outlets} total={props.totalOutlets} />
     : <StampVisual v={v} />;
   return (

@@ -12,6 +12,7 @@ import { spawnSync } from "child_process";
 import { ROOT, OUT_DIR, STATE_DIR, CHROME, FPS } from "./config.mjs";
 import { SUPABASE, pickStory, loadOutletDirectory, buildOutlets, fetchPhoto } from "./lib/story-data.mjs";
 import { writeScript } from "./lib/reel-script.mjs";
+import { extractiveScript } from "./lib/extractive-script.mjs";
 import { buildMaps } from "./lib/reel-maps.mjs";
 import { buildHashtags } from "./lib/hashtags.mjs";
 
@@ -49,7 +50,7 @@ async function publish(out, caption, storyId, cover) {
 
 function buildCaption(story, scenes, outlets, hook) {
   const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]/g, "") === b.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const facts = scenes.filter((s) => !["end", "outlets"].includes(s.visual.type) && !same(s.say, hook)).map((s) => (/[.!?]$/.test(s.say) ? s.say : `${s.say}.`));
+  const facts = scenes.filter((s) => !["end", "outlets", "headlines"].includes(s.visual.type) && !same(s.say, hook)).map((s) => (/[.!?]$/.test(s.say) ? s.say : `${s.say}.`));
   const names = outlets.slice(0, 4).map((o) => o.name);
   return [
     `${/[.!?]$/.test(hook) ? hook : `${hook}.`} No spin. 👇`,
@@ -104,11 +105,35 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   outlets = buildOutlets(coverages, outletDir);
   hasPhoto = await fetchPhoto(story, coverages, path.join(PUBLIC, "photo.jpg"));
   console.log(`Outlets: ${outlets.length} · photo: ${hasPhoto ? "yes" : "no"}`);
-  try { written = await writeScript(story, coverages, outletDir, outlets, hasPhoto); }
-  catch (e) { console.log(`Script rejected for this story: ${e.message}`); }
+  // AI script when free quota is left; otherwise (or if it fails its checks) a script made
+  // only of the outlets' own sentences, so reels never stop for lack of AI.
+  if (!process.env.REEL_NO_AI) {
+    try { written = await writeScript(story, coverages, outletDir, outlets, hasPhoto); }
+    catch (e) { console.log(`AI script unavailable for this story: ${String(e.message).slice(0, 160)}`); }
+  }
+  if (!written) {
+    try { written = extractiveScript(story, coverages, outletDir, outlets, hasPhoto); }
+    catch (e) { console.log(`No-AI script not possible for this story: ${e.message}`); }
+  }
 }
 if (!written) { console.log("No story with 4+ outlets and enough checkable reporting for a reel right now."); process.exit(0); }
 const { scenes: drafted, captionHook, model } = written;
+// "Same story, their headlines": each outlet's own headline, when they differ.
+{
+  const words = (t) => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w.length > 3));
+  const similar = (a, b) => { const A = words(a), B = words(b); return A.size && B.size ? [...A].filter((w) => B.has(w)).length / Math.min(A.size, B.size) : 0; };
+  const rows = [];
+  for (const o of outlets) {
+    const h = String(o.headline || "").replace(/\s+/g, " ").trim();
+    if (h.length < 25 || h.length > 120 || / - [A-Z][\w .]+$/.test(h) || rows.some((r) => similar(r.headline, h) > 0.6)) continue;
+    rows.push({ outlet: o.name, headline: h, leaning: o.leaning });
+    if (rows.length === 4) break;
+  }
+  if (rows.length >= 3) {
+    const at = drafted.findIndex((s) => s.visual.type === "outlets");
+    drafted.splice(at > -1 ? at : drafted.length - 1, 0, { say: `Same story. ${rows.length} outlets, ${rows.length} different headlines.`, highlight: ["different"], source: "OUTLETS' OWN HEADLINES", visual: { type: "headlines", items: rows } });
+  }
+}
 console.log(`Script (${model}): ${drafted.length} scenes`);
 drafted.forEach((s, i) => console.log(`  ${String(i + 1).padStart(2)} [${s.visual.type}] ${s.say}`));
 
