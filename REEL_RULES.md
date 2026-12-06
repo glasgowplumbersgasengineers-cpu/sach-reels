@@ -41,7 +41,7 @@ script is checked again once. If the AI can't run, the hard rules alone decide.
 13. No picture frozen for more than 6 s.
 14. Audio not silent.
 
-## Photos
+## Photos (montage OFF by default; REEL_PHOTOS=1 turns it on)
 - Outlets' own article photos first; inline photos only from inside the story body and
   only if their caption or file name shares a headline word.
 - Free-licensed photos (Openverse / Wikimedia Commons) only for multi-word names, and only

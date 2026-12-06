@@ -186,7 +186,12 @@ if (fs.existsSync(path.join(MUSIC_DIR, track))) { fs.copyFileSync(path.join(MUSI
 
 console.log("Collecting photos...");
 let gallery = { images: [], credits: [] };
-try { gallery = await collectImages(story, coverages, scenes, PUBLIC, 30); } catch (e) { console.log(`photo collection failed: ${e.message}`); }
+// Auto-picked photo montage is OFF by default: a script cannot see what is in a photo, so
+// it sometimes picks unrelated people. Only the story's own news photo is used (hook + cover).
+// REEL_PHOTOS=1 turns the montage back on.
+if (process.env.REEL_PHOTOS === "1") {
+  try { gallery = await collectImages(story, coverages, scenes, PUBLIC, 30); } catch (e) { console.log(`photo collection failed: ${e.message}`); }
+}
 console.log(`Photos: ${gallery.images.length}`);
 
 const props = {
@@ -232,7 +237,7 @@ console.log(`\n✓ ${out} (${(composition.durationInFrames / FPS).toFixed(1)}s)\
 
 // Quality gate, part 2: the finished video (length, black or frozen screen, silence, photos).
 {
-  const reasons = checkRules({ scenes, material: buildMaterial(story, coverages, outletDir), images: gallery.images, file: out });
+  const reasons = checkRules({ scenes, material: buildMaterial(story, coverages, outletDir), images: process.env.REEL_PHOTOS === "1" ? gallery.images : undefined, file: out });
   if (reasons.length) {
     console.log(`Quality check on the video FAILED, not posting:\n  ${reasons.join("\n  ")}`);
     reject(story.id, story.title, reasons);
