@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import {
   AbsoluteFill, Audio, Img, Sequence, continueRender, delayRender, interpolate, spring, staticFile,
   useCurrentFrame, useVideoConfig, Easing,
@@ -28,6 +28,35 @@ export type Outlet = { name: string; leaning: string; delayLabel: string | null 
 export type ExplainerProps = {
   scenes: Scene[]; dateLabel: string; outlets: Outlet[]; totalOutlets: number;
   photo: string | null; music: string | null; mapsFile: string | null;
+  images?: string[];
+};
+
+// When the reel has a photo montage, scene backgrounds turn into a dark see-through overlay.
+const MontageOn = createContext(false);
+const MONTAGE_STEP = 45; // a new photo every 1.5 s
+
+const Montage: React.FC<{ images: string[] }> = ({ images }) => {
+  const frame = useCurrentFrame();
+  const i = Math.floor(frame / MONTAGE_STEP);
+  const local = frame - i * MONTAGE_STEP;
+  const layer = (n: number, f: number, opacity: number) => {
+    const dir = n % 4;
+    const z = interpolate(f, [0, MONTAGE_STEP + 10], [1.06, 1.16]);
+    const dx = (dir === 0 ? -1 : dir === 1 ? 1 : 0) * interpolate(f, [0, MONTAGE_STEP + 10], [0, 30]);
+    const dy = (dir === 2 ? -1 : dir === 3 ? 1 : 0) * interpolate(f, [0, MONTAGE_STEP + 10], [0, 30]);
+    return (
+      <AbsoluteFill key={n} style={{ opacity }}>
+        <Img src={staticFile(images[n % images.length])} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${z}) translate(${dx}px, ${dy}px)` }} />
+      </AbsoluteFill>
+    );
+  };
+  const fade = interpolate(local, [0, 8], [0, 1], { extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill style={{ background: BG }}>
+      {i > 0 && layer(i - 1, local + MONTAGE_STEP, 1)}
+      {layer(i, local, i > 0 ? fade : 1)}
+    </AbsoluteFill>
+  );
 };
 
 export const totalFrames = (p: ExplainerProps) => p.scenes.reduce((n, s) => n + s.frames, 0);
@@ -47,11 +76,45 @@ const rise = (frame: number, fps: number, delay = 0) => {
 
 // ── caption: the spoken sentence, word by word, key words boxed in green ──
 const clean = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+// Short-form style: 2-4 big words at a time, in time with the voice.
+function chunks(words: Word[]): Word[][] {
+  const out: Word[][] = [];
+  let cur: Word[] = [];
+  for (const w of words) {
+    cur.push(w);
+    const chars = cur.reduce((n, x) => n + x.w.length + 1, 0);
+    if (cur.length >= 4 || chars > 22 || /[.,;:!?]$/.test(w.w)) { out.push(cur); cur = []; }
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
 const Caption: React.FC<{ scene: Scene; big?: boolean; dark?: boolean }> = ({ scene, big, dark }) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
   const words = scene.words?.length ? scene.words : scene.say.split(" ").map((w, i) => ({ w, s: i * 0.28, e: i * 0.28 + 0.25 }));
   const hl = new Set(scene.highlight.flatMap((h) => h.split(/\s+/).map(clean)));
+  if (!big) {
+    const groups = chunks(words);
+    const g = [...groups].reverse().find((c) => t >= c[0].s - 0.06) || groups[0];
+    const k = interpolate(t, [g[0].s - 0.06, g[0].s + 0.06], [0.85, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+    return (
+      <div style={{ position: "absolute", top: 300, left: 50, right: 50, minHeight: 330, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{
+          fontFamily: INTER, fontWeight: 800, fontSize: 92, lineHeight: 1.08, color: WHITE, letterSpacing: -2, textAlign: "center",
+          textShadow: "0 4px 24px rgba(0,0,0,0.85), 0 2px 4px rgba(0,0,0,0.9)", transform: `scale(${k})`,
+          display: "flex", flexWrap: "wrap", justifyContent: "center", columnGap: "0.24em", rowGap: 4,
+        }}>
+          {g.map((w, i) => {
+            const on = t >= w.s - 0.06;
+            const isHl = hl.has(clean(w.w));
+            return (
+              <span key={i} style={{ opacity: on ? 1 : 0.35, ...(isHl ? { background: GREEN, padding: "0 14px", borderRadius: 10, textShadow: "none" } : {}) }}>{w.w}</span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
   return (
     <div style={{
       position: "absolute", top: big ? 520 : 250, left: 64, right: 64, fontFamily: INTER, fontWeight: 700,
@@ -103,9 +166,11 @@ const Tag: React.FC<{ children: React.ReactNode; solid?: boolean; style?: React.
   }}>{children}</span>
 );
 
-const Glow: React.FC = () => (
-  <AbsoluteFill style={{ background: `radial-gradient(ellipse 80% 45% at 50% 66%, rgba(31,157,99,0.20), rgba(7,19,15,0) 70%), ${BG}` }} />
-);
+const Glow: React.FC = () => {
+  const montage = useContext(MontageOn);
+  if (montage) return <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(7,19,15,0.9) 0%, rgba(7,19,15,0.5) 30%, rgba(7,19,15,0.45) 55%, rgba(7,19,15,0.88) 85%, rgba(7,19,15,0.95) 100%)" }} />;
+  return <AbsoluteFill style={{ background: `radial-gradient(ellipse 80% 45% at 50% 66%, rgba(31,157,99,0.20), rgba(7,19,15,0) 70%), ${BG}` }} />;
+};
 
 // ── visuals ──
 const MapVisual: React.FC<{ v: Visual; shapes: { d: string; hi: boolean }[] | null }> = ({ v, shapes }) => {
@@ -160,7 +225,7 @@ const StatVisual: React.FC<{ v: Visual }> = ({ v }) => {
     <AbsoluteFill>
       <Glow />
       <div style={{ position: "absolute", top: 940, left: 64, right: 64, opacity: s }}>
-        <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: raw.length > 6 ? 230 : 340, color: WHITE, letterSpacing: -10, lineHeight: 1 }}>{shown}</div>
+        <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: shown.length > 12 ? 120 : shown.length > 9 ? 150 : shown.length > 6 ? 200 : 300, color: WHITE, letterSpacing: -10, lineHeight: 1 }}>{shown}</div>
         <div style={{ height: 6, width: 160 * s, background: MINT, margin: "34px 0 26px" }} />
         <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 34, letterSpacing: 5, color: MINT }}>{v.label}</div>
         {v.source && <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: 3, color: MUTED, marginTop: 14 }}>{v.source}</div>}
@@ -251,6 +316,12 @@ const ListVisual: React.FC<{ v: Visual }> = ({ v }) => {
 const PhotoVisual: React.FC<{ v: Visual; photo: string | null }> = ({ v, photo }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  if (useContext(MontageOn)) return (
+    <AbsoluteFill>
+      <Glow />
+      <div style={{ ...rise(frame, fps, 4), position: "absolute", left: 64, bottom: 330 }}><Tag>{String(v.label || "NEWS").toUpperCase()}</Tag></div>
+    </AbsoluteFill>
+  );
   const zoom = interpolate(frame, [0, 200], [1.04, 1.14]);
   return (
     <AbsoluteFill>
@@ -345,7 +416,7 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
     : v.type === "outlets" ? <OutletsVisual outlets={props.outlets} total={props.totalOutlets} />
     : <StampVisual v={v} />;
   return (
-    <AbsoluteFill style={{ background: BG, opacity: fade }}>
+    <AbsoluteFill style={{ background: useContext(MontageOn) ? "transparent" : BG, opacity: fade }}>
       {body}
       <Header index={index} count={props.scenes.length} dateLabel={props.dateLabel} />
       <Caption scene={scene} />
@@ -363,7 +434,9 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
   }, [props.mapsFile, handle]);
   let from = 0;
   return (
+    <MontageOn.Provider value={!!props.images?.length}>
     <AbsoluteFill style={{ background: BG }}>
+      {props.images?.length ? <Montage images={props.images} /> : null}
       {props.music && <Audio src={staticFile(props.music)} volume={0.1} />}
       {props.scenes.map((scene, i) => {
         const start = from;
@@ -379,5 +452,6 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
         );
       })}
     </AbsoluteFill>
+    </MontageOn.Provider>
   );
 };

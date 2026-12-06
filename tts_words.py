@@ -42,7 +42,7 @@ def align(text, boundaries, duration):
 
 async def synth(scene, out_dir, voice):
     path = os.path.join(out_dir, f"vo_{scene['key']}.mp3")
-    comm = edge_tts.Communicate(normalize_speech(scene["text"]), voice, rate="+6%", boundary="WordBoundary")
+    comm = edge_tts.Communicate(normalize_speech(scene["text"]), voice, rate="+12%", boundary="WordBoundary")
     audio = bytearray()
     bounds = []
     async for chunk in comm.stream():

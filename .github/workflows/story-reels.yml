@@ -11,6 +11,10 @@ on:
         description: "Story id to render instead of auto-picking (optional)"
         required: false
         default: ""
+      test_only:
+        description: "Render but do not post (for checking the look)"
+        required: false
+        default: "false"
 
 permissions:
   contents: write
@@ -57,8 +61,21 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           STORY: ${{ github.event.inputs.story }}
+          TEST_ONLY: ${{ github.event.inputs.test_only }}
         run: |
-          if [ -n "$STORY" ]; then node explainer-reel.mjs --story "$STORY" --go; else node explainer-reel.mjs --go; fi
+          GO="--go"; if [ "$TEST_ONLY" = "true" ]; then GO=""; fi
+          if [ -n "$STORY" ]; then node explainer-reel.mjs --story "$STORY" $GO; else node explainer-reel.mjs $GO; fi
+
+      - name: Keep the rendered reel for review (2 days)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: |
+            out/*.mp4
+            out/*.cover.jpg
+          retention-days: 2
+          if-no-files-found: ignore
 
       - name: Persist state (posted reels, geocode cache)
         if: ${{ always() }}

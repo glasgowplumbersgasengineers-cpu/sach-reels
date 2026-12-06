@@ -15,6 +15,7 @@ import { writeScript } from "./lib/reel-script.mjs";
 import { extractiveScript } from "./lib/extractive-script.mjs";
 import { buildMaps } from "./lib/reel-maps.mjs";
 import { buildHashtags } from "./lib/hashtags.mjs";
+import { collectImages } from "./lib/images.mjs";
 
 // ANGLE is the right GL backend on Windows; on Linux (GitHub Actions) let Remotion pick.
 const GL = process.platform === "win32" ? { gl: "angle" } : {};
@@ -75,8 +76,8 @@ function addVoice(scenes) {
   return scenes.map((s, i) => {
     const t = tts[`s${i}`];
     const spoken = t.words.length ? t.words[t.words.length - 1].e : t.duration;
-    const min = s.visual.type === "map" ? 3.2 : 2.2;
-    const tail = s.visual.type === "end" ? 1.8 : 0.35;
+    const min = s.visual.type === "map" ? 2.6 : 1.6;
+    const tail = s.visual.type === "end" ? 1.4 : 0.15;
     return { ...s, vo: t.file, words: t.words, frames: Math.ceil(Math.max(min, spoken + tail) * FPS) };
   });
 }
@@ -149,13 +150,21 @@ const track = MUSIC_TRACKS[new Date().getDate() % MUSIC_TRACKS.length];
 let music = null;
 if (fs.existsSync(path.join(MUSIC_DIR, track))) { fs.copyFileSync(path.join(MUSIC_DIR, track), path.join(PUBLIC, "music.mp3")); music = "music.mp3"; }
 
+console.log("Collecting photos...");
+let gallery = { images: [], credits: [] };
+try { gallery = await collectImages(story, coverages, scenes, PUBLIC, 30); } catch (e) { console.log(`photo collection failed: ${e.message}`); }
+console.log(`Photos: ${gallery.images.length}`);
+
 const props = {
+  images: gallery.images.length >= 4 ? gallery.images : undefined,
   scenes, outlets, totalOutlets: outlets.length, music,
   photo: hasPhoto ? "photo.jpg" : null,
   mapsFile: Object.keys(maps).length ? "maps.json" : null,
   dateLabel: new Date(story.published_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }),
 };
-const caption = buildCaption(story, scenes, outlets, captionHook);
+const caption = buildCaption(story, scenes, outlets, captionHook) + (gallery.credits.length ? `
+
+📷 Photos: news outlets' coverage; CC images by ${gallery.credits.slice(0, 4).join(", ")}${gallery.credits.length > 4 ? " and others" : ""}.` : "");
 const slug = (story.slug || story.id).slice(0, 60);
 const out = path.join(OUT_DIR, `explainer-${slug}.mp4`);
 
