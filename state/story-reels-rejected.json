@@ -1,5 +1,15 @@
 [
   {
+    "story_id": "4ac8f259-ea82-4539-a6ca-c6c4997383af",
+    "title": "Pakistan says huge car bomb used in mine attack, blames India",
+    "reasons": [
+      "stamp \"2000\" is not in its sentence",
+      "stamp \"RAW accused\" is not in its sentence",
+      "line 1 and line 2 convey the same fact about the bomb weight, which is a duplicate statement"
+    ],
+    "at": "2026-12-07T05:30:56.048Z"
+  },
+  {
     "story_id": "57000e83-8028-4398-95f8-9c4f443cee17",
     "title": "Pakistan seeks German, EU cooperation against terrorist groups, support networks",
     "reasons": [
