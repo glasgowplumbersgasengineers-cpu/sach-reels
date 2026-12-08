@@ -22,10 +22,28 @@ export type CoverProps = {
   photo: string | null;
   outlets: number;
   names: string[];
+  leanings?: string[];
   coverWord?: string;
   coverStamp?: string;
   coverSub?: string;
 };
+
+function biasBuckets(leanings: string[] = []) {
+  let gov = 0, ind = 0, opp = 0;
+  for (const raw of leanings) {
+    const l = String(raw || "").toLowerCase();
+    if (l === "government" || l === "establishment") gov++;
+    else if (l === "opposition" || l === "anti-establishment" || l === "partisan") opp++;
+    else ind++;
+  }
+  const total = gov + ind + opp || 1;
+  return {
+    govPct: Math.round((gov / total) * 100),
+    indPct: Math.round((ind / total) * 100),
+    oppPct: Math.max(0, 100 - Math.round((gov / total) * 100) - Math.round((ind / total) * 100)),
+    gov, ind, opp,
+  };
+}
 
 // Derive a punchy 1-2 word cover hook if the script did not supply one.
 function fallbackWord(headline: string, topic: string): string {
@@ -58,8 +76,9 @@ function trimWords(text: string, max: number): string {
 // Instagram crops 9:16 covers to 3:4 on the profile grid (roughly y 240..1680),
 // so every visual element sits cleanly inside that safe band.
 export const Cover: React.FC<CoverProps> = ({
-  headline, topic, dateLabel, photo, outlets, names, coverWord, coverStamp, coverSub,
+  headline, topic, dateLabel, photo, outlets, names, leanings, coverWord, coverStamp, coverSub,
 }) => {
+  const bias = biasBuckets(leanings?.length ? leanings : Array(Math.max(outlets, 1)).fill("independent"));
   const bigWord = (coverWord && coverWord.trim() ? coverWord.trim() : fallbackWord(headline, topic)).toUpperCase();
   const stamp = (coverStamp && coverStamp.trim()
     ? coverStamp.trim()
@@ -81,10 +100,13 @@ export const Cover: React.FC<CoverProps> = ({
     <AbsoluteFill style={{
       background: `radial-gradient(ellipse 95% 65% at 50% 42%, ${GREEN} 0%, ${GREEN_DEEP} 100%)`,
     }}>
-      {/* Subtle filmic vignette for depth, zero grid squares */}
-      <AbsoluteFill style={{
-        background: "radial-gradient(circle at 50% 48%, rgba(255,255,255,0.06) 0%, rgba(8,10,9,0.32) 100%)",
-      }} />
+      {/* Subtle glowing wireframe globe rings for depth, zero grid squares */}
+      <svg width={1080} height={1920} style={{ position: "absolute", inset: 0, opacity: 0.14 }}>
+        <circle cx={540} cy={920} r={460} fill="none" stroke={WHITE} strokeWidth={2} />
+        <ellipse cx={540} cy={920} rx={240} ry={460} fill="none" stroke={WHITE} strokeWidth={1.5} />
+        <ellipse cx={540} cy={920} rx={460} ry={170} fill="none" stroke={WHITE} strokeWidth={1.5} />
+        <line x1={80} y1={920} x2={1000} y2={920} stroke={WHITE} strokeWidth={1.2} strokeDasharray="8 10" />
+      </svg>
 
       {/* 1. Top Eyebrow (inside 3:4 safe band) */}
       <div style={{
@@ -160,10 +182,25 @@ export const Cover: React.FC<CoverProps> = ({
                 {headline}
               </div>
             </div>
-            <div style={{ marginTop: 34, paddingTop: 22, borderTop: "2px solid rgba(255,255,255,0.10)" }}>
+            <div style={{ marginTop: 30, paddingTop: 20, borderTop: "2px solid rgba(255,255,255,0.10)" }}>
+              {/* Mini Ground News-style Bias Spectrum Bar */}
+              <div style={{ display: "flex", justifyContent: "space-between", fontFamily: MONO, fontWeight: 700, fontSize: 16, letterSpacing: 2, color: "rgba(255,255,255,0.68)", marginBottom: 10 }}>
+                <span>BIAS SPECTRUM</span>
+                <span style={{ color: MINT }}>
+                  {bias.ind > 0 ? `${bias.indPct}% IND` : ""}
+                  {bias.gov > 0 ? `${bias.ind > 0 ? " · " : ""}${bias.govPct}% GOV` : ""}
+                  {bias.opp > 0 ? `${(bias.ind > 0 || bias.gov > 0) ? " · " : ""}${bias.oppPct}% OPP` : ""}
+                </span>
+              </div>
+              <div style={{ display: "flex", height: 12, borderRadius: 999, overflow: "hidden", background: "#1a2621", gap: 3 }}>
+                {bias.gov > 0 && <div style={{ width: `${bias.govPct}%`, background: "#6ee7b7" }} />}
+                {bias.ind > 0 && <div style={{ width: `${bias.indPct}%`, background: GREEN }} />}
+                {bias.opp > 0 && <div style={{ width: `${bias.oppPct}%`, background: WHITE }} />}
+              </div>
               <div style={{
-                fontFamily: MONO, fontWeight: 500, fontSize: 19, letterSpacing: 2,
-                color: "rgba(255,255,255,0.62)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                marginTop: 14,
+                fontFamily: MONO, fontWeight: 500, fontSize: 18, letterSpacing: 2,
+                color: "rgba(255,255,255,0.58)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>
                 {outlets > 1
                   ? `${outlets} OUTLETS · ${names.slice(0, 3).join(" · ").toUpperCase()}`

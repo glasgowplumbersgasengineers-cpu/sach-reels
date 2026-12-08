@@ -232,6 +232,7 @@ try {
     photo: props.photo,
     outlets: outlets.length,
     names: outlets.map((o) => o.name),
+    leanings: outlets.map((o) => o.leaning || "independent"),
     coverWord: coverWord || "",
     coverStamp: coverStamp || fallbackStamp,
     coverSub: coverSub || captionHook || String(story.title).replace(/\s+/g, " ").trim().slice(0, 68),

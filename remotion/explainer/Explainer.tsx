@@ -283,32 +283,197 @@ const StatVisual: React.FC<{ v: Visual }> = ({ v }) => {
   );
 };
 
-// High-impact @makingyoulearn tilted white-bordered brand stamp pill
-const StampVisual: React.FC<{ v: Visual }> = ({ v }) => {
+// ── purpose-built animated vector graphics for stamp scenes (never a plain box on black) ──
+type GraphicKind = "atom" | "globe" | "radar" | "chart" | "seats" | "signal";
+
+function pickGraphic(text: string, index: number): GraphicKind {
+  const t = text.toLowerCase();
+  if (/\b(?:nuclear|atomic|iaea|uranium|reactor|enrichment|missile|energy)\b/.test(t)) return "atom";
+  if (/\b(?:escalat|tension|strike|attack|military|army|border|militant|police|war|terror|ceasefire|conflict|threat|stability)\b/.test(t)) return "radar";
+  if (/\b(?:rupee|tariff|imf|petrol|oil|price|economy|budget|tax|export|trade|billion|million|inflation|market|bank|debt|loan|hike)\b/.test(t)) return "chart";
+  if (/\b(?:parliament|senate|assembly|vote|election|court|judge|bench|bill|law|minister|cabinet|party|seat|coalition)\b/.test(t)) return "seats";
+  if (/\b(?:united nations|unsc|diplomac|ambassador|treaty|summit|world|global|foreign|international|dialogue|briefing)\b/.test(t)) return "globe";
+  const cycle: GraphicKind[] = ["globe", "radar", "signal", "seats", "chart"];
+  return cycle[index % cycle.length];
+}
+
+const TopicGraphic: React.FC<{ kind: GraphicKind }> = ({ kind }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const s = pop(frame, fps, 2, 18);
+  const rot = frame * 1.1;
+
+  if (kind === "atom") {
+    const a1 = (frame * 3.2 * Math.PI) / 180;
+    const a2 = ((frame * 3.2 + 120) * Math.PI) / 180;
+    const a3 = ((frame * 3.2 + 240) * Math.PI) / 180;
+    return (
+      <svg width={440} height={360} viewBox="0 0 440 360" style={{ opacity: s, transform: `scale(${0.86 + s * 0.14})` }}>
+        <defs>
+          <radialGradient id="atomGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={MINT} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={MINT} stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx={220} cy={180} r={140} fill="url(#atomGlow)" />
+        {[0, 60, 120].map((deg, idx) => (
+          <g key={idx} transform={`rotate(${deg + frame * 0.35} 220 180)`}>
+            <ellipse cx={220} cy={180} rx={155} ry={58} fill="none" stroke={MINT} strokeWidth={3} strokeOpacity={0.65} />
+          </g>
+        ))}
+        <circle cx={220 + Math.cos(a1) * 155} cy={180 + Math.sin(a1) * 58} r={9} fill={WHITE} />
+        <circle cx={220 + Math.cos(a2) * 110} cy={180 + Math.sin(a2) * 110} r={8} fill={MINT} />
+        <circle cx={220 + Math.cos(a3) * 130} cy={180 + Math.sin(a3) * 85} r={8} fill={WHITE} />
+        <circle cx={220} cy={180} r={24} fill={GREEN} stroke={WHITE} strokeWidth={4} />
+        <circle cx={220} cy={180} r={8} fill={WHITE} />
+      </svg>
+    );
+  }
+
+  if (kind === "globe") {
+    const pulse = (frame % 45) / 45;
+    return (
+      <svg width={440} height={360} viewBox="0 0 440 360" style={{ opacity: s, transform: `scale(${0.88 + s * 0.12})` }}>
+        <defs>
+          <radialGradient id="globeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={GREEN} stopOpacity="0.42" />
+            <stop offset="100%" stopColor={GREEN} stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <circle cx={220} cy={180} r={160} fill="url(#globeGlow)" />
+        <circle cx={220} cy={180} r={130} fill="#0c1c15" stroke={MINT} strokeWidth={3.5} />
+        {[-75, -35, 0, 35, 75].map((dy, i) => {
+          const rx = Math.sqrt(Math.max(100, 130 * 130 - dy * dy));
+          return <ellipse key={i} cx={220} cy={180 + dy} rx={rx} ry={Math.max(8, rx * 0.16)} fill="none" stroke={MINT} strokeWidth={1.6} strokeOpacity={0.42} />;
+        })}
+        {[0.25, 0.58, 0.88].map((k, i) => {
+          const w = Math.abs(Math.sin((rot * 0.02) + i * 1.1)) * 124;
+          return <ellipse key={i} cx={220} cy={180} rx={Math.max(12, w)} ry={130} fill="none" stroke={MINT} strokeWidth={1.8} strokeOpacity={0.5} />;
+        })}
+        {/* Pulsing diplomatic nodes + arc */}
+        <path d="M150,155 Q220,95 292,165" fill="none" stroke={WHITE} strokeWidth={3.5} strokeDasharray="6 6" />
+        <circle cx={150} cy={155} r={8 + pulse * 18} fill="none" stroke={MINT} strokeWidth={2.5} opacity={1 - pulse} />
+        <circle cx={150} cy={155} r={8} fill={MINT} stroke={WHITE} strokeWidth={2.5} />
+        <circle cx={292} cy={165} r={8 + pulse * 18} fill="none" stroke={WHITE} strokeWidth={2.5} opacity={1 - pulse} />
+        <circle cx={292} cy={165} r={8} fill={WHITE} stroke={GREEN} strokeWidth={2.5} />
+      </svg>
+    );
+  }
+
+  if (kind === "radar") {
+    const sweep = (frame * 4.2) % 360;
+    const rad = (sweep * Math.PI) / 180;
+    const pulse = (frame % 32) / 32;
+    return (
+      <svg width={440} height={360} viewBox="0 0 440 360" style={{ opacity: s, transform: `scale(${0.88 + s * 0.12})` }}>
+        <circle cx={220} cy={180} r={140} fill="#0b1712" stroke={LINE} strokeWidth={2.5} />
+        <circle cx={220} cy={180} r={100} fill="none" stroke={MINT} strokeWidth={1.6} strokeOpacity={0.35} />
+        <circle cx={220} cy={180} r={60} fill="none" stroke={MINT} strokeWidth={1.6} strokeOpacity={0.45} />
+        <line x1={80} y1={180} x2={360} y2={180} stroke={MINT} strokeWidth={1.2} strokeOpacity={0.3} />
+        <line x1={220} y1={40} x2={220} y2={320} stroke={MINT} strokeWidth={1.2} strokeOpacity={0.3} />
+        <line x1={220} y1={180} x2={220 + Math.cos(rad) * 138} y2={180 + Math.sin(rad) * 138} stroke={MINT} strokeWidth={4} strokeLinecap="round" />
+        <circle cx={274} cy={132} r={8 + pulse * 20} fill="none" stroke={MINT} strokeWidth={2.5} opacity={1 - pulse} />
+        <circle cx={274} cy={132} r={7} fill={WHITE} />
+        <circle cx={170} cy={224} r={6} fill={MINT} />
+        <circle cx={220} cy={180} r={10} fill={GREEN} stroke={WHITE} strokeWidth={3} />
+      </svg>
+    );
+  }
+
+  if (kind === "chart") {
+    const draw = interpolate(frame, [4, 34], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+    return (
+      <svg width={520} height={300} viewBox="0 0 520 300" style={{ opacity: s }}>
+        <defs>
+          <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={MINT} stopOpacity="0.4" />
+            <stop offset="100%" stopColor={MINT} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[60, 120, 180, 240].map((y, i) => (
+          <line key={i} x1={30} y1={y} x2={490} y2={y} stroke={LINE} strokeWidth={1.5} strokeDasharray="6 8" />
+        ))}
+        <path d="M40,230 L125,195 L205,212 L295,132 L385,148 L475,68 L475,260 L40,260 Z" fill="url(#chartFill)" opacity={draw} />
+        <path d="M40,230 L125,195 L205,212 L295,132 L385,148 L475,68" fill="none" stroke={MINT} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+        {draw > 0.9 && (
+          <>
+            <circle cx={475} cy={68} r={18} fill={MINT} opacity={0.3} />
+            <circle cx={475} cy={68} r={9} fill={WHITE} stroke={GREEN} strokeWidth={4} />
+          </>
+        )}
+      </svg>
+    );
+  }
+
+  if (kind === "seats") {
+    const litCount = Math.round(interpolate(frame, [4, 34], [0, 34], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }));
+    return (
+      <svg width={520} height={260} viewBox="0 0 520 260" style={{ opacity: s }}>
+        {Array.from({ length: 50 }, (_, i) => {
+          const col = i % 10;
+          const row = Math.floor(i / 10);
+          const lit = i < litCount;
+          return (
+            <circle
+              key={i}
+              cx={52 + col * 46}
+              cy={40 + row * 44}
+              r={13}
+              fill={lit ? (i % 7 === 0 ? WHITE : MINT) : "#17241e"}
+              stroke={lit ? GREEN : LINE}
+              strokeWidth={2}
+            />
+          );
+        })}
+      </svg>
+    );
+  }
+
+  // signal
+  const r1 = (frame % 42) / 42;
+  const r2 = ((frame + 21) % 42) / 42;
+  return (
+    <svg width={440} height={320} viewBox="0 0 440 320" style={{ opacity: s }}>
+      <circle cx={220} cy={160} r={26 + r1 * 120} fill="none" stroke={MINT} strokeWidth={3.5} opacity={(1 - r1) * 0.85} />
+      <circle cx={220} cy={160} r={26 + r2 * 120} fill="none" stroke={GREEN} strokeWidth={3} opacity={(1 - r2) * 0.75} />
+      <circle cx={220} cy={160} r={28} fill={GREEN} stroke={WHITE} strokeWidth={4} />
+      <circle cx={220} cy={160} r={10} fill={WHITE} />
+    </svg>
+  );
+};
+
+// High-impact @makingyoulearn tilted white-bordered brand stamp pill + animated topic graphic
+const StampVisual: React.FC<{ v: Visual; say: string; index: number }> = ({ v, say, index }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = pop(frame, fps, 5, 12);
   const text = String(v.text || "").toUpperCase();
+  const kind = pickGraphic(`${text} ${v.sub || ""} ${say}`, index);
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ position: "absolute", top: 960, left: 48, right: 48, display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div style={{
+        position: "absolute", top: 690, left: 48, right: 48,
+        display: "flex", flexDirection: "column", alignItems: "center",
+      }}>
+        <TopicGraphic kind={kind} />
         <div style={{
-          transform: `rotate(-2.5deg) scale(${1.55 - s * 0.55})`,
+          marginTop: 22,
+          transform: `rotate(-2.5deg) scale(${1.5 - s * 0.5})`,
           opacity: Math.min(1, s * 1.4),
           background: GREEN,
           border: `6px solid ${WHITE}`,
           borderRadius: 16,
-          padding: "20px 44px",
+          padding: "18px 42px",
           boxShadow: "0 24px 60px rgba(26,143,88,0.45), 0 12px 30px rgba(0,0,0,0.55)",
           fontFamily: INTER, fontWeight: 900,
-          fontSize: text.length > 16 ? 76 : text.length > 10 ? 96 : 114,
+          fontSize: text.length > 18 ? 64 : text.length > 12 ? 82 : 102,
           color: WHITE, letterSpacing: -2, textAlign: "center", maxWidth: 940, lineHeight: 1.05,
         }}>{text}</div>
         {v.sub && (
           <div style={{
             ...rise(frame, fps, 14),
-            marginTop: 42, fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 4,
+            marginTop: 34, fontFamily: MONO, fontWeight: 700, fontSize: 25, letterSpacing: 4,
             color: MUTED, textAlign: "center", padding: "0 60px", lineHeight: 1.35,
           }}>{String(v.sub).toUpperCase()}</div>
         )}
@@ -449,35 +614,100 @@ const PhotoVisual: React.FC<{ v: Visual; photo: string | null }> = ({ v, photo }
   );
 };
 
+// Ground News-style Animated Bias Spectrum + Coverage Timing Breakdown
 const OutletsVisual: React.FC<{ outlets: Outlet[]; total: number }> = ({ outlets, total }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const shown = outlets.slice(0, 5);
+  const shown = outlets.slice(0, 4);
+
+  let gov = 0, ind = 0, opp = 0;
+  for (const o of outlets) {
+    const l = String(o.leaning || "").toLowerCase();
+    if (l === "government" || l === "establishment") gov++;
+    else if (l === "opposition" || l === "anti-establishment" || l === "partisan") opp++;
+    else ind++;
+  }
+  const n = gov + ind + opp || 1;
+  const govPct = Math.round((gov / n) * 100);
+  const indPct = Math.round((ind / n) * 100);
+  const oppPct = Math.max(0, 100 - govPct - indPct);
+  const barK = interpolate(frame, [4, 28], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+
+  const blindspot = gov === 0 && opp === 0
+    ? `ALL ${total} INDEPENDENT`
+    : gov === 0
+      ? "BLINDSPOT · NO PRO-GOVT"
+      : opp === 0
+        ? "BLINDSPOT · NO OPPOSITION"
+        : "MULTI-ANGLE COVERAGE";
+
+  const dotColor = (leaning: string) => {
+    const l = String(leaning || "").toLowerCase();
+    if (l === "government" || l === "establishment") return "#6ee7b7";
+    if (l === "opposition" || l === "anti-establishment" || l === "partisan") return WHITE;
+    return GREEN;
+  };
+
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ position: "absolute", top: 790, left: 68, right: 68 }}>
-        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 24, letterSpacing: 4, color: MINT, marginBottom: 20 }}>WHO REPORTED IT · {total} OUTLETS</div>
+      <div style={{ position: "absolute", top: 690, left: 68, right: 68 }}>
+        {/* Ground News-style Bias Spectrum Card */}
+        <div style={{
+          ...rise(frame, fps, 0),
+          background: PANEL, border: `2px solid ${LINE}`, borderTop: `6px solid ${GREEN}`,
+          borderRadius: 20, padding: "26px 30px", marginBottom: 22,
+          boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+            <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3, color: MINT }}>BIAS SPECTRUM · {total} OUTLETS</span>
+            <span style={{
+              fontFamily: MONO, fontWeight: 700, fontSize: 17, letterSpacing: 2,
+              background: BG, color: WHITE, border: `2px solid ${MINT}`, borderRadius: 8, padding: "5px 12px",
+            }}>{blindspot}</span>
+          </div>
+
+          {/* Animated Segmented Bar */}
+          <div style={{ display: "flex", height: 28, borderRadius: 10, overflow: "hidden", background: "#0b110f", gap: 4 }}>
+            {gov > 0 && <div style={{ width: `${govPct * barK}%`, background: "#6ee7b7" }} />}
+            {ind > 0 && <div style={{ width: `${indPct * barK}%`, background: GREEN }} />}
+            {opp > 0 && <div style={{ width: `${oppPct * barK}%`, background: WHITE }} />}
+          </div>
+
+          {/* Legend */}
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: 16, fontFamily: MONO, fontWeight: 700, fontSize: 19, letterSpacing: 1.5 }}>
+            <span style={{ color: "#6ee7b7" }}>● PRO-GOVT {govPct}%</span>
+            <span style={{ color: MINT }}>● INDEPENDENT {indPct}%</span>
+            <span style={{ color: WHITE }}>● OPPOSITION {oppPct}%</span>
+          </div>
+        </div>
+
+        {/* Who Broke It First + Timings */}
+        <div style={{ ...rise(frame, fps, 8), fontFamily: MONO, fontWeight: 700, fontSize: 20, letterSpacing: 3, color: MUTED, marginBottom: 14 }}>COVERAGE TIMELINE</div>
         {shown.map((o, i) => {
           const first = o.delayLabel === "First";
           return (
             <div key={i} style={{
-              ...rise(frame, fps, 4 + i * 5),
+              ...rise(frame, fps, 10 + i * 5),
               display: "flex", alignItems: "center", justifyContent: "space-between",
               background: first ? "#113324" : PANEL,
               border: `2px solid ${first ? MINT : LINE}`,
-              borderRadius: 16, padding: "20px 26px", marginBottom: 12,
+              borderRadius: 14, padding: "16px 24px", marginBottom: 10,
             }}>
-              <div>
-                <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: 38, color: WHITE }}>{o.name}</div>
-                {LEANING[o.leaning] && <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 18, letterSpacing: 2, color: MUTED, marginTop: 4 }}>{LEANING[o.leaning]}</div>}
+              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                <span style={{ width: 14, height: 14, borderRadius: 999, background: dotColor(o.leaning), flexShrink: 0 }} />
+                <div>
+                  <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: 34, color: WHITE }}>{o.name}</div>
+                  {LEANING[o.leaning] && <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 16, letterSpacing: 2, color: MUTED, marginTop: 2 }}>{LEANING[o.leaning]}</div>}
+                </div>
               </div>
-              {o.delayLabel && (first ? <Tag>FIRST</Tag> : <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 28, color: MUTED }}>{o.delayLabel}</span>)}
+              {o.delayLabel && (first ? <Tag>FIRST</Tag> : <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 26, color: MUTED }}>{o.delayLabel}</span>)}
             </div>
           );
         })}
-        {total > shown.length && <div style={{ ...rise(frame, fps, 34), fontFamily: MONO, fontSize: 22, letterSpacing: 2, color: MUTED, marginTop: 10 }}>+ {total - shown.length} MORE ON SACHHH.COM</div>}
-        <div style={{ ...rise(frame, fps, 38), fontFamily: MONO, fontSize: 17, letterSpacing: 1.5, color: DIM, marginTop: 14 }}>LEANING LABELS ARE SACHHH'S EDITORIAL OPINION</div>
+        <div style={{ ...rise(frame, fps, 34), fontFamily: MONO, fontSize: 16, letterSpacing: 1.5, color: DIM, marginTop: 12 }}>
+          {total > shown.length ? `+${total - shown.length} MORE ON SACHHH.COM · ` : ""}LEANING LABELS ARE SACHHH'S EDITORIAL OPINION
+        </div>
       </div>
     </AbsoluteFill>
   );
@@ -550,10 +780,10 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
     : v.type === "quote" ? <QuoteVisual v={v} hl={scene.highlight} />
     : v.type === "claim" ? <ClaimVisual v={v} />
     : v.type === "list" ? <ListVisual v={v} />
-    : v.type === "photo" ? (props.photo ? <PhotoVisual v={v} photo={props.photo} /> : <StampVisual v={fallbackStamp} />)
+    : v.type === "photo" ? (props.photo ? <PhotoVisual v={v} photo={props.photo} /> : <StampVisual v={fallbackStamp} say={scene.say} index={index} />)
     : v.type === "headlines" ? <HeadlinesVisual v={v} />
     : v.type === "outlets" ? <OutletsVisual outlets={props.outlets} total={props.totalOutlets} />
-    : <StampVisual v={v} />;
+    : <StampVisual v={v} say={scene.say} index={index} />;
 
   return (
     <AbsoluteFill style={{ background: useContext(MontageOn) ? "transparent" : BG }}>
