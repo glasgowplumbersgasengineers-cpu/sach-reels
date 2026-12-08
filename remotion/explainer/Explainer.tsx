@@ -7,19 +7,22 @@ import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { loadFont as loadMono } from "@remotion/google-fonts/JetBrainsMono";
 import { loadFont as loadNastaliq } from "@remotion/google-fonts/NotoNastaliqUrdu";
 
-const { fontFamily: INTER } = loadInter("normal", { weights: ["500", "600", "700", "800"], subsets: ["latin"] });
+const { fontFamily: INTER } = loadInter("normal", { weights: ["500", "600", "700", "800", "900"], subsets: ["latin"] });
 const { fontFamily: MONO } = loadMono("normal", { weights: ["500", "700"], subsets: ["latin"] });
 const { fontFamily: URDU } = loadNastaliq("normal", { weights: ["700"] });
 
 export const FPS = 30;
-const BG = "#07130f";
-const PANEL = "#0f1f19";
-const LINE = "#24382f";
-const GREEN = "#1f9d63";
+const BG = "#080a09";
+const PANEL = "#101614";
+const LINE = "#22352c";
+const GREEN = "#1a8f58";
+const GREEN_DEEP = "#0e5936";
 const MINT = "#34d399";
-const WHITE = "#f4f7f5";
-const MUTED = "#8fa89b";
-const DIM = "#4f6359";
+const WHITE = "#ffffff";
+const CREAM = "#f6f4ee";
+const INK = "#0b0e0d";
+const MUTED = "#95aca0";
+const DIM = "#52665c";
 
 type Word = { w: string; s: number; e: number };
 type Visual = Record<string, any> & { type: string };
@@ -31,9 +34,8 @@ export type ExplainerProps = {
   images?: string[];
 };
 
-// When the reel has a photo montage, scene backgrounds turn into a dark see-through overlay.
 const MontageOn = createContext(false);
-const MONTAGE_STEP = 45; // a new photo every 1.5 s
+const MONTAGE_STEP = 45;
 
 const Montage: React.FC<{ images: string[] }> = ({ images }) => {
   const frame = useCurrentFrame();
@@ -67,83 +69,82 @@ const LEANING: Record<string, string> = {
 };
 
 const pop = (frame: number, fps: number, delay = 0, damping = 16) =>
-  spring({ frame: frame - delay, fps, config: { damping, stiffness: 140, mass: 0.7 } });
+  spring({ frame: frame - delay, fps, config: { damping, stiffness: 150, mass: 0.7 } });
 
 const rise = (frame: number, fps: number, delay = 0) => {
   const s = pop(frame, fps, delay, 20);
-  return { opacity: s, transform: `translateY(${(1 - s) * 36}px)` };
+  return { opacity: s, transform: `translateY(${(1 - s) * 32}px)` };
 };
 
-// ── caption: the spoken sentence, word by word, key words boxed in green ──
+// ── @makingyoulearn-style top-left synced caption: clean full sentence, key words boxed ──
 const clean = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-// Short-form style: 2-4 big words at a time, in time with the voice.
-function chunks(words: Word[]): Word[][] {
-  const out: Word[][] = [];
-  let cur: Word[] = [];
-  for (const w of words) {
-    cur.push(w);
-    const chars = cur.reduce((n, x) => n + x.w.length + 1, 0);
-    if (cur.length >= 4 || chars > 22 || /[.,;:!?]$/.test(w.w)) { out.push(cur); cur = []; }
-  }
-  if (cur.length) out.push(cur);
-  return out;
-}
-const Caption: React.FC<{ scene: Scene; big?: boolean; dark?: boolean }> = ({ scene, big, dark }) => {
+
+const Caption: React.FC<{ scene: Scene; endCard?: boolean }> = ({ scene, endCard }) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
-  const words = scene.words?.length ? scene.words : scene.say.split(" ").map((w, i) => ({ w, s: i * 0.28, e: i * 0.28 + 0.25 }));
-  const hl = new Set(scene.highlight.flatMap((h) => h.split(/\s+/).map(clean)));
-  if (!big) {
-    const groups = chunks(words);
-    const g = [...groups].reverse().find((c) => t >= c[0].s - 0.06) || groups[0];
-    const k = interpolate(t, [g[0].s - 0.06, g[0].s + 0.06], [0.85, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-    return (
-      <div style={{ position: "absolute", top: 300, left: 50, right: 50, minHeight: 330, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{
-          fontFamily: INTER, fontWeight: 800, fontSize: 92, lineHeight: 1.08, color: WHITE, letterSpacing: -2, textAlign: "center",
-          textShadow: "0 4px 24px rgba(0,0,0,0.85), 0 2px 4px rgba(0,0,0,0.9)", transform: `scale(${k})`,
-          display: "flex", flexWrap: "wrap", justifyContent: "center", columnGap: "0.24em", rowGap: 4,
-        }}>
-          {g.map((w, i) => {
-            const on = t >= w.s - 0.06;
-            const isHl = hl.has(clean(w.w));
-            return (
-              <span key={i} style={{ opacity: on ? 1 : 0.35, ...(isHl ? { background: GREEN, padding: "0 14px", borderRadius: 10, textShadow: "none" } : {}) }}>{w.w}</span>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
+  const words = scene.words?.length
+    ? scene.words
+    : scene.say.split(" ").map((w, i) => ({ w, s: i * 0.25, e: i * 0.25 + 0.22 }));
+  const hl = new Set((scene.highlight || []).flatMap((h) => h.split(/\s+/).map(clean)).filter(Boolean));
+
+  const fontSize = endCard
+    ? (words.length > 14 ? 66 : 78)
+    : (words.length > 22 ? 48 : words.length > 15 ? 54 : 62);
+
   return (
     <div style={{
-      position: "absolute", top: big ? 520 : 250, left: 64, right: 64, fontFamily: INTER, fontWeight: 700,
-      fontSize: big ? 84 : words.length > 22 ? 50 : words.length > 16 ? 56 : 66, lineHeight: 1.18, color: dark ? BG : WHITE, letterSpacing: -1,
-      display: "flex", flexWrap: "wrap", columnGap: "0.26em", rowGap: 6,
+      position: "absolute",
+      top: endCard ? 470 : 215,
+      left: 68,
+      right: 68,
+      fontFamily: INTER,
+      fontWeight: 800,
+      fontSize,
+      lineHeight: endCard ? 1.16 : 1.22,
+      color: WHITE,
+      letterSpacing: endCard ? -2 : -1.2,
+      display: "flex",
+      flexWrap: "wrap",
+      columnGap: "0.25em",
+      rowGap: endCard ? 12 : 8,
     }}>
       {words.map((w, i) => {
-        const shown = t >= w.s - 0.06;
-        const k = shown ? interpolate(t, [w.s - 0.06, w.s + 0.08], [0, 1], { extrapolateRight: "clamp" }) : 0;
+        const shown = t >= w.s - 0.05;
+        const k = shown ? interpolate(t, [w.s - 0.05, w.s + 0.07], [0, 1], { extrapolateRight: "clamp" }) : 0;
         const isHl = hl.has(clean(w.w));
         return (
           <span key={i} style={{
-            opacity: k, transform: `translateY(${(1 - k) * 14}px)`,
-            ...(isHl ? { background: dark ? BG : GREEN, color: WHITE, padding: "0 12px", borderRadius: 8, margin: "0 -6px" } : {}),
-          }}>{w.w}</span>
+            opacity: k,
+            transform: `translateY(${(1 - k) * 10}px)`,
+            ...(isHl ? {
+              background: endCard ? BG : GREEN,
+              color: WHITE,
+              padding: endCard ? "2px 18px" : "1px 14px",
+              borderRadius: 10,
+              margin: "0 -4px",
+              boxShadow: endCard ? "0 8px 24px rgba(0,0,0,0.3)" : "0 6px 20px rgba(26,143,88,0.35)",
+            } : {}),
+          }}>
+            {w.w}
+          </span>
         );
       })}
     </div>
   );
 };
 
-const Header: React.FC<{ index: number; count: number; dateLabel: string; dark?: boolean }> = ({ index, count, dateLabel, dark }) => (
+const Header: React.FC<{ index: number; count: number; dateLabel: string; endCard?: boolean }> = ({ index, count, dateLabel, endCard }) => (
   <div style={{
-    position: "absolute", top: 96, left: 64, right: 64, display: "flex", justifyContent: "space-between", alignItems: "center",
-    fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: 3, color: dark ? "rgba(7,19,15,0.7)" : MUTED,
+    position: "absolute", top: 92, left: 68, right: 68,
+    display: "flex", justifyContent: "space-between", alignItems: "center",
+    fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3,
+    color: endCard ? "rgba(255,255,255,0.85)" : MUTED,
   }}>
     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-      <span style={{ fontFamily: URDU, fontSize: 40, lineHeight: 2.2, color: dark ? BG : WHITE, paddingTop: 6 }}>سچ</span>
-      <span>SACHHH · {String(index + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}</span>
+      <span style={{ fontFamily: URDU, fontSize: 38, lineHeight: 2.1, color: WHITE, paddingTop: 4 }}>سچ</span>
+      <span style={{ color: WHITE }}>SACHHH</span>
+      <span style={{ opacity: 0.45 }}>·</span>
+      <span>{String(index + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}</span>
     </div>
     <span>{dateLabel.toUpperCase()}</span>
   </div>
@@ -151,36 +152,50 @@ const Header: React.FC<{ index: number; count: number; dateLabel: string; dark?:
 
 const SourceLine: React.FC<{ text: string }> = ({ text }) => text ? (
   <div style={{
-    position: "absolute", bottom: 150, left: 64, right: 64, fontFamily: MONO, fontWeight: 500, fontSize: 22,
-    letterSpacing: 2.5, color: MUTED, display: "flex", gap: 14, alignItems: "center",
+    position: "absolute", bottom: 138, left: 68, right: 68,
+    fontFamily: MONO, fontWeight: 700, fontSize: 21, letterSpacing: 2.5,
+    color: MUTED, display: "flex", gap: 14, alignItems: "center",
   }}>
-    <span style={{ width: 12, height: 12, background: GREEN, display: "inline-block", flexShrink: 0 }} />
-    <span>SOURCE: {text}</span>
+    <span style={{ width: 10, height: 10, borderRadius: 2, background: MINT, display: "inline-block", flexShrink: 0 }} />
+    <span>SOURCE · {text}</span>
   </div>
 ) : null;
 
 const Tag: React.FC<{ children: React.ReactNode; solid?: boolean; style?: React.CSSProperties }> = ({ children, solid = true, style }) => (
   <span style={{
-    fontFamily: MONO, fontWeight: 700, fontSize: 24, letterSpacing: 2.5, padding: "8px 14px", borderRadius: 6,
-    background: solid ? GREEN : "transparent", color: WHITE, border: solid ? "none" : `2px solid ${WHITE}`, whiteSpace: "nowrap", ...style,
+    fontFamily: MONO, fontWeight: 700, fontSize: 23, letterSpacing: 2.5,
+    padding: "8px 16px", borderRadius: 8,
+    background: solid ? GREEN : BG,
+    color: WHITE,
+    border: solid ? `2px solid ${WHITE}` : `2px solid ${MINT}`,
+    whiteSpace: "nowrap",
+    boxShadow: "0 8px 20px rgba(0,0,0,0.45)",
+    ...style,
   }}>{children}</span>
 );
 
 const Glow: React.FC = () => {
   const montage = useContext(MontageOn);
-  if (montage) return <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(7,19,15,0.9) 0%, rgba(7,19,15,0.5) 30%, rgba(7,19,15,0.45) 55%, rgba(7,19,15,0.88) 85%, rgba(7,19,15,0.95) 100%)" }} />;
-  return <AbsoluteFill style={{ background: `radial-gradient(ellipse 80% 45% at 50% 66%, rgba(31,157,99,0.20), rgba(7,19,15,0) 70%), ${BG}` }} />;
+  if (montage) {
+    return <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(8,10,9,0.92) 0%, rgba(8,10,9,0.55) 35%, rgba(8,10,9,0.55) 60%, rgba(8,10,9,0.92) 90%, rgba(8,10,9,0.96) 100%)" }} />;
+  }
+  return (
+    <AbsoluteFill style={{
+      background: `radial-gradient(ellipse 85% 42% at 50% 72%, rgba(26,143,88,0.24), rgba(8,10,9,0) 72%), ${BG}`,
+    }} />
+  );
 };
 
 // ── visuals ──
 const MapVisual: React.FC<{ v: Visual; shapes: { d: string; hi: boolean }[] | null }> = ({ v, shapes }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const zoom = interpolate(frame, [0, 40], [1.22, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const zoom = interpolate(frame, [0, 38], [1.2, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
   const [px, py] = v.pin;
-  const ring = (frame % 36) / 36;
-  const tagIn = pop(frame, fps, 14);
-  const draw = v.to ? interpolate(frame, [18, 48], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) }) : 0;
+  const ring1 = (frame % 36) / 36;
+  const ring2 = ((frame + 18) % 36) / 36;
+  const tagIn = pop(frame, fps, 12);
+  const draw = v.to ? interpolate(frame, [16, 46], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) }) : 0;
   const curve = v.to ? (() => {
     const [tx, ty] = v.to;
     const mx = (px + tx) / 2, my = Math.min(py, ty) - Math.hypot(tx - px, ty - py) * 0.35;
@@ -190,23 +205,40 @@ const MapVisual: React.FC<{ v: Visual; shapes: { d: string; hi: boolean }[] | nu
     <AbsoluteFill style={{ background: BG }}>
       <svg width={1080} height={1920} style={{ position: "absolute", transform: `scale(${zoom})`, transformOrigin: `${px}px ${py}px` }}>
         {(shapes || []).map((s, i) => (
-          <path key={i} d={s.d} fill={s.hi ? "#13402d" : "#16231e"} stroke={s.hi ? GREEN : "#2c3d35"} strokeWidth={s.hi ? 3 : 1.6} />
+          <path
+            key={i}
+            d={s.d}
+            fill={s.hi ? "#103524" : "#121916"}
+            stroke={s.hi ? MINT : "#24332c"}
+            strokeWidth={s.hi ? 3.5 : 1.5}
+          />
         ))}
         {v.labels?.filter((l: any) => Math.hypot(l.x - px, l.y - py) > 170 && (!v.to || Math.hypot(l.x - v.to[0], l.y - v.to[1]) > 150)).map((l: any, i: number) => (
-          <text key={i} x={l.x} y={l.y} textAnchor="middle" fontFamily={MONO} fontSize={26} letterSpacing={10} fill={l.name === "PAKISTAN" ? "#9fd9bd" : DIM}>{l.name}</text>
+          <text key={i} x={l.x} y={l.y} textAnchor="middle" fontFamily={MONO} fontSize={24} letterSpacing={9} fill={l.name === "PAKISTAN" ? "#a7f3d0" : DIM}>{l.name}</text>
         ))}
-        {curve && <path d={curve} fill="none" stroke={MINT} strokeWidth={5} pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />}
-        {v.to && draw > 0.95 && <circle cx={v.to[0]} cy={v.to[1]} r={13} fill={WHITE} />}
-        <circle cx={px} cy={py} r={18 + ring * 80} fill="none" stroke={MINT} strokeWidth={4} opacity={1 - ring} />
-        <circle cx={px} cy={py} r={16} fill={MINT} stroke={BG} strokeWidth={4} />
+        {curve && <path d={curve} fill="none" stroke={MINT} strokeWidth={5} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />}
+        {v.to && draw > 0.95 && <circle cx={v.to[0]} cy={v.to[1]} r={13} fill={WHITE} stroke={GREEN} strokeWidth={4} />}
+        <circle cx={px} cy={py} r={18 + ring1 * 88} fill="none" stroke={MINT} strokeWidth={3.5} opacity={(1 - ring1) * 0.9} />
+        <circle cx={px} cy={py} r={18 + ring2 * 88} fill="none" stroke={GREEN} strokeWidth={2.5} opacity={(1 - ring2) * 0.7} />
+        <circle cx={px} cy={py} r={15} fill={MINT} stroke={WHITE} strokeWidth={4} />
       </svg>
-      <div style={{ position: "absolute", left: px > 700 ? undefined : px + 34, right: px > 700 ? 1080 - px + 34 : undefined, top: py - 24, opacity: tagIn, transform: `scale(${0.8 + tagIn * 0.2})`, transformOrigin: px > 700 ? "right center" : "left center" }}>
+      <div style={{
+        position: "absolute",
+        left: px > 680 ? undefined : px + 34,
+        right: px > 680 ? 1080 - px + 34 : undefined,
+        top: py - 24,
+        opacity: tagIn,
+        transform: `scale(${0.82 + tagIn * 0.18})`,
+        transformOrigin: px > 680 ? "right center" : "left center",
+      }}>
         <Tag>{v.label}</Tag>
       </div>
       {v.to && draw > 0.95 && v.toPlace && (
-        <div style={{ position: "absolute", left: Math.min(Math.max(v.to[0] - 120, 40), 760), top: v.to[1] + 30 }}><Tag solid={false}>{v.toPlace}</Tag></div>
+        <div style={{ position: "absolute", left: Math.min(Math.max(v.to[0] - 120, 40), 760), top: v.to[1] + 30 }}>
+          <Tag solid={false}>{v.toPlace}</Tag>
+        </div>
       )}
-      <AbsoluteFill style={{ background: `linear-gradient(180deg, ${BG} 0%, rgba(7,19,15,0.92) 30%, rgba(7,19,15,0) 46%, rgba(7,19,15,0) 82%, rgba(7,19,15,0.9) 100%)` }} />
+      <AbsoluteFill style={{ background: `linear-gradient(180deg, ${BG} 0%, rgba(8,10,9,0.92) 30%, rgba(8,10,9,0) 46%, rgba(8,10,9,0) 82%, rgba(8,10,9,0.94) 100%)` }} />
     </AbsoluteFill>
   );
 };
@@ -216,78 +248,146 @@ const StatVisual: React.FC<{ v: Visual }> = ({ v }) => {
   const { fps } = useVideoConfig();
   const raw = String(v.value);
   const num = Number(raw.replace(/,/g, ""));
-  const k = interpolate(frame, [4, 30], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const k = interpolate(frame, [4, 28], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
   const count = Number.isInteger(num) && num > 0 && num < 1e9 ? Math.round(num * k).toLocaleString("en-US") : raw;
   const approx = String(v.approx || "");
   const shown = /more than|over|at least/.test(approx) ? `${count}+` : /nearly|about|around/.test(approx) ? `~${count}` : approx === "up to" ? `≤${count}` : count;
   const s = pop(frame, fps, 2);
+  const numSize = shown.length > 12 ? 108 : shown.length > 9 ? 136 : shown.length > 6 ? 176 : 230;
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ position: "absolute", top: 940, left: 64, right: 64, opacity: s }}>
-        <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: shown.length > 12 ? 120 : shown.length > 9 ? 150 : shown.length > 6 ? 200 : 300, color: WHITE, letterSpacing: -10, lineHeight: 1 }}>{shown}</div>
-        <div style={{ height: 6, width: 160 * s, background: MINT, margin: "34px 0 26px" }} />
-        <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 34, letterSpacing: 5, color: MINT }}>{v.label}</div>
-        {v.source && <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: 3, color: MUTED, marginTop: 14 }}>{v.source}</div>}
+      <div style={{
+        ...rise(frame, fps, 2),
+        position: "absolute", top: 860, left: 68, right: 68,
+        background: PANEL,
+        border: `2px solid ${LINE}`,
+        borderTop: `8px solid ${GREEN}`,
+        borderRadius: 24,
+        padding: "48px 52px",
+        boxShadow: "0 30px 70px rgba(0,0,0,0.55)",
+      }}>
+        <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: numSize, color: WHITE, letterSpacing: -6, lineHeight: 0.98 }}>{shown}</div>
+        <div style={{ height: 4, width: 140 * s, background: MINT, margin: "30px 0 24px", borderRadius: 2 }} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 20 }}>
+          <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, letterSpacing: 4, color: MINT, lineHeight: 1.25 }}>{v.label}</div>
+          {v.source && (
+            <span style={{
+              fontFamily: MONO, fontWeight: 700, fontSize: 20, letterSpacing: 2.5,
+              color: WHITE, background: GREEN, padding: "8px 16px", borderRadius: 8, whiteSpace: "nowrap",
+            }}>{v.source}</span>
+          )}
+        </div>
       </div>
     </AbsoluteFill>
   );
 };
 
+// High-impact @makingyoulearn tilted white-bordered brand stamp pill
 const StampVisual: React.FC<{ v: Visual }> = ({ v }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const s = pop(frame, fps, 6, 11);
+  const s = pop(frame, fps, 5, 12);
   const text = String(v.text || "").toUpperCase();
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ position: "absolute", top: 1060, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center" }}>
+      <div style={{ position: "absolute", top: 960, left: 48, right: 48, display: "flex", flexDirection: "column", alignItems: "center" }}>
         <div style={{
-          transform: `rotate(-4deg) scale(${2 - s})`, opacity: Math.min(1, s * 1.4), border: `8px solid ${MINT}`, borderRadius: 14,
-          padding: "16px 36px", fontFamily: INTER, fontWeight: 800, fontSize: text.length > 14 ? 92 : 124, color: WHITE, letterSpacing: -2, textAlign: "center", maxWidth: 960,
+          transform: `rotate(-2.5deg) scale(${1.55 - s * 0.55})`,
+          opacity: Math.min(1, s * 1.4),
+          background: GREEN,
+          border: `6px solid ${WHITE}`,
+          borderRadius: 16,
+          padding: "20px 44px",
+          boxShadow: "0 24px 60px rgba(26,143,88,0.45), 0 12px 30px rgba(0,0,0,0.55)",
+          fontFamily: INTER, fontWeight: 900,
+          fontSize: text.length > 16 ? 76 : text.length > 10 ? 96 : 114,
+          color: WHITE, letterSpacing: -2, textAlign: "center", maxWidth: 940, lineHeight: 1.05,
         }}>{text}</div>
-        {v.sub && <div style={{ ...rise(frame, fps, 16), marginTop: 46, fontFamily: MONO, fontWeight: 500, fontSize: 28, letterSpacing: 3, color: MUTED, textAlign: "center", padding: "0 80px" }}>{String(v.sub).toUpperCase()}</div>}
+        {v.sub && (
+          <div style={{
+            ...rise(frame, fps, 14),
+            marginTop: 42, fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 4,
+            color: MUTED, textAlign: "center", padding: "0 60px", lineHeight: 1.35,
+          }}>{String(v.sub).toUpperCase()}</div>
+        )}
       </div>
     </AbsoluteFill>
   );
 };
 
-const QuoteVisual: React.FC<{ v: Visual; hl: string[] }> = ({ v }) => {
+// Warm editorial cream quote card with key phrase boxed in SACH Green
+const QuoteVisual: React.FC<{ v: Visual; hl: string[] }> = ({ v, hl }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const hlSet = new Set((hl || []).flatMap((h) => h.split(/\s+/).map(clean)).filter(Boolean));
+  const qWords = String(v.text || "").split(/\s+/);
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ ...rise(frame, fps, 4), position: "absolute", top: 980, left: 64, right: 64, background: WHITE, borderRadius: 26, padding: "44px 48px" }}>
-        <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3, color: GREEN }}>{String(v.role || "STATEMENT").toUpperCase()}</div>
-        <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: 36, color: BG, marginTop: 8 }}>{v.who}</div>
-        <div style={{ fontFamily: INTER, fontWeight: 600, fontSize: 48, lineHeight: 1.25, color: BG, marginTop: 26 }}>“{v.text}”</div>
+      <div style={{
+        ...rise(frame, fps, 4),
+        position: "absolute", top: 880, left: 68, right: 68,
+        background: CREAM, borderRadius: 24, padding: "44px 48px",
+        boxShadow: "0 30px 70px rgba(0,0,0,0.55)",
+        borderTop: `8px solid ${GREEN}`,
+      }}>
+        <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 21, letterSpacing: 3, color: GREEN }}>{String(v.role || "DIRECT QUOTE").toUpperCase()}</div>
+        <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: 36, color: INK, marginTop: 6 }}>{v.who}</div>
+        <div style={{
+          fontFamily: INTER, fontWeight: 700, fontSize: qWords.length > 18 ? 40 : 46,
+          lineHeight: 1.28, color: INK, marginTop: 24,
+          display: "flex", flexWrap: "wrap", columnGap: "0.24em", rowGap: 6,
+        }}>
+          <span>“</span>
+          {qWords.map((w, i) => {
+            const isHl = hlSet.has(clean(w));
+            return (
+              <span key={i} style={isHl ? { background: GREEN, color: WHITE, padding: "0 10px", borderRadius: 8 } : undefined}>{w}</span>
+            );
+          })}
+          <span>”</span>
+        </div>
       </div>
     </AbsoluteFill>
   );
 };
 
-const STATUS: Record<string, { bg: string; fg: string; border?: string }> = {
-  CONFIRMED: { bg: GREEN, fg: WHITE }, OFFICIAL: { bg: WHITE, fg: BG },
-  CLAIMED: { bg: "transparent", fg: WHITE, border: WHITE }, "NOT VERIFIED": { bg: "transparent", fg: WHITE, border: WHITE },
-  DENIED: { bg: "#c2413a", fg: WHITE },
+const STATUS: Record<string, { bg: string; fg: string; border: string }> = {
+  CONFIRMED: { bg: GREEN, fg: WHITE, border: WHITE },
+  OFFICIAL: { bg: WHITE, fg: INK, border: WHITE },
+  CLAIMED: { bg: BG, fg: WHITE, border: WHITE },
+  "NOT VERIFIED": { bg: BG, fg: WHITE, border: MINT },
+  DENIED: { bg: "#b91c1c", fg: WHITE, border: WHITE },
 };
+
 const ClaimVisual: React.FC<{ v: Visual }> = ({ v }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const status = String(v.status || "CLAIMED").toUpperCase();
   const st = STATUS[status] || STATUS.CLAIMED;
-  const stampIn = pop(frame, fps, 20, 10);
+  const stampIn = pop(frame, fps, 16, 11);
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ ...rise(frame, fps, 4), position: "absolute", top: 1020, left: 64, right: 64, background: PANEL, border: `2px solid ${LINE}`, borderLeft: `10px solid ${MINT}`, borderRadius: 18, padding: "40px 44px" }}>
+      <div style={{
+        ...rise(frame, fps, 4),
+        position: "absolute", top: 920, left: 68, right: 68,
+        background: PANEL, border: `2px solid ${LINE}`, borderLeft: `10px solid ${GREEN}`,
+        borderRadius: 20, padding: "44px 46px",
+        boxShadow: "0 28px 64px rgba(0,0,0,0.5)",
+      }}>
         <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3, color: MINT }}>CLAIM · {String(v.who || "").toUpperCase()}</div>
-        <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 50, lineHeight: 1.2, color: WHITE, marginTop: 20 }}>{v.text}</div>
+        <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 48, lineHeight: 1.22, color: WHITE, marginTop: 18 }}>{v.text}</div>
       </div>
-      <div style={{ position: "absolute", top: 930, right: 70, transform: `rotate(5deg) scale(${2 - stampIn})`, opacity: Math.min(1, stampIn * 1.4) }}>
-        <span style={{ fontFamily: INTER, fontWeight: 800, fontSize: 40, letterSpacing: 1, padding: "10px 22px", borderRadius: 10, background: st.bg, color: st.fg, border: st.border ? `4px solid ${st.border}` : "none" }}>{status}</span>
+      <div style={{ position: "absolute", top: 865, right: 80, transform: `rotate(4deg) scale(${1.6 - stampIn * 0.6})`, opacity: Math.min(1, stampIn * 1.4) }}>
+        <span style={{
+          fontFamily: INTER, fontWeight: 900, fontSize: 36, letterSpacing: 1.5,
+          padding: "10px 24px", borderRadius: 10,
+          background: st.bg, color: st.fg, border: `4px solid ${st.border}`,
+          boxShadow: "0 14px 32px rgba(0,0,0,0.5)",
+        }}>{status}</span>
       </div>
     </AbsoluteFill>
   );
@@ -300,12 +400,20 @@ const ListVisual: React.FC<{ v: Visual }> = ({ v }) => {
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ position: "absolute", top: 960, left: 64, right: 64 }}>
-        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 4, color: MINT, marginBottom: 22 }}>{String(v.title || "").toUpperCase()}</div>
+      <div style={{ position: "absolute", top: 840, left: 68, right: 68 }}>
+        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 24, letterSpacing: 4, color: MINT, marginBottom: 22 }}>{String(v.title || "").toUpperCase()}</div>
         {items.map((it, i) => (
-          <div key={i} style={{ ...rise(frame, fps, 6 + i * 7), display: "flex", alignItems: "center", gap: 24, background: PANEL, border: `2px solid ${LINE}`, borderRadius: 14, padding: "22px 28px", marginBottom: 14 }}>
-            <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 24, color: MINT }}>{String(i + 1).padStart(2, "0")}</span>
-            <span style={{ fontFamily: INTER, fontWeight: 700, fontSize: 42, color: WHITE }}>{it}</span>
+          <div key={i} style={{
+            ...rise(frame, fps, 5 + i * 6),
+            display: "flex", alignItems: "center", gap: 24,
+            background: PANEL, border: `2px solid ${LINE}`, borderRadius: 16,
+            padding: "22px 28px", marginBottom: 14,
+          }}>
+            <span style={{
+              fontFamily: MONO, fontWeight: 700, fontSize: 22, color: WHITE,
+              background: GREEN, padding: "6px 12px", borderRadius: 8, flexShrink: 0,
+            }}>{String(i + 1).padStart(2, "0")}</span>
+            <span style={{ fontFamily: INTER, fontWeight: 700, fontSize: 40, color: WHITE, lineHeight: 1.2 }}>{it}</span>
           </div>
         ))}
       </div>
@@ -316,47 +424,26 @@ const ListVisual: React.FC<{ v: Visual }> = ({ v }) => {
 const PhotoVisual: React.FC<{ v: Visual; photo: string | null }> = ({ v, photo }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  if (useContext(MontageOn)) return (
-    <AbsoluteFill>
-      <Glow />
-      <div style={{ ...rise(frame, fps, 4), position: "absolute", left: 64, bottom: 330 }}><Tag>{String(v.label || "NEWS").toUpperCase()}</Tag></div>
-    </AbsoluteFill>
-  );
-  const zoom = interpolate(frame, [0, 200], [1.04, 1.14]);
+  if (useContext(MontageOn)) {
+    return (
+      <AbsoluteFill>
+        <Glow />
+        <div style={{ ...rise(frame, fps, 4), position: "absolute", left: 68, bottom: 320 }}><Tag>{String(v.label || "NEWS").toUpperCase()}</Tag></div>
+      </AbsoluteFill>
+    );
+  }
+  const zoom = interpolate(frame, [0, 200], [1.03, 1.12]);
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ ...rise(frame, fps, 2), position: "absolute", top: 700, left: 64, right: 64, height: 860, borderRadius: 24, overflow: "hidden", border: `2px solid ${LINE}` }}>
+      <div style={{
+        ...rise(frame, fps, 2),
+        position: "absolute", top: 740, left: 68, right: 68, height: 820,
+        borderRadius: 24, overflow: "hidden", border: `3px solid ${LINE}`,
+        boxShadow: "0 30px 70px rgba(0,0,0,0.55)",
+      }}>
         {photo && <Img src={staticFile(photo)} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />}
         <div style={{ position: "absolute", left: 24, bottom: 24 }}><Tag>{String(v.label || "NEWS PHOTO").toUpperCase()}</Tag></div>
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-
-// Photo-free beat: animated grid panel with the outlet that reported the line.
-const GRID_BG = "linear-gradient(rgba(52,211,153,0.09) 2px, transparent 2px), linear-gradient(90deg, rgba(52,211,153,0.09) 2px, transparent 2px)";
-const GridCard: React.FC<{ source?: string; index: number }> = ({ source, index }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const shift = frame * 0.6;
-  const lit = [(index * 7) % 30, (index * 11 + 4) % 30, (index * 13 + 9) % 30];
-  return (
-    <AbsoluteFill>
-      <Glow />
-      <div style={{ ...rise(frame, fps, 2), position: "absolute", top: 760, left: 64, right: 64, height: 760, borderRadius: 24, overflow: "hidden", border: `2px solid ${LINE}`, background: PANEL }}>
-        <div style={{ position: "absolute", inset: -120, backgroundImage: GRID_BG, backgroundSize: "120px 120px", transform: `translate(${shift % 120}px, ${(shift * 0.5) % 120}px)` }} />
-        <div style={{ position: "absolute", inset: 0, display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gridTemplateRows: "repeat(5, 1fr)" }}>
-          {Array.from({ length: 30 }, (_, i) => (
-            <div key={i} style={{ background: lit.includes(i) ? `rgba(52,211,153,${0.10 + 0.08 * Math.sin((frame + i * 9) / 14)})` : "transparent" }} />
-          ))}
-        </div>
-        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: URDU, fontSize: 300, lineHeight: 2, color: "rgba(52,211,153,0.13)" }}>سچ</div>
-        <div style={{ position: "absolute", left: 28, bottom: 28, right: 28 }}>
-          <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: 3, color: MUTED, marginBottom: 10 }}>REPORTED BY</div>
-          <Tag>{String(source || "NEWS OUTLETS").toUpperCase()}</Tag>
-        </div>
       </div>
     </AbsoluteFill>
   );
@@ -369,28 +456,33 @@ const OutletsVisual: React.FC<{ outlets: Outlet[]; total: number }> = ({ outlets
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ position: "absolute", top: 820, left: 64, right: 64 }}>
-        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 4, color: MINT, marginBottom: 22 }}>WHO REPORTED IT · {total} OUTLETS</div>
+      <div style={{ position: "absolute", top: 790, left: 68, right: 68 }}>
+        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 24, letterSpacing: 4, color: MINT, marginBottom: 20 }}>WHO REPORTED IT · {total} OUTLETS</div>
         {shown.map((o, i) => {
           const first = o.delayLabel === "First";
           return (
-            <div key={i} style={{ ...rise(frame, fps, 4 + i * 6), display: "flex", alignItems: "center", justifyContent: "space-between", background: first ? "#123526" : PANEL, border: `2px solid ${first ? GREEN : LINE}`, borderRadius: 14, padding: "20px 26px", marginBottom: 12 }}>
+            <div key={i} style={{
+              ...rise(frame, fps, 4 + i * 5),
+              display: "flex", alignItems: "center", justifyContent: "space-between",
+              background: first ? "#113324" : PANEL,
+              border: `2px solid ${first ? MINT : LINE}`,
+              borderRadius: 16, padding: "20px 26px", marginBottom: 12,
+            }}>
               <div>
-                <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 40, color: WHITE }}>{o.name}</div>
-                {LEANING[o.leaning] && <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 19, letterSpacing: 2, color: MUTED, marginTop: 4 }}>{LEANING[o.leaning]}</div>}
+                <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: 38, color: WHITE }}>{o.name}</div>
+                {LEANING[o.leaning] && <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 18, letterSpacing: 2, color: MUTED, marginTop: 4 }}>{LEANING[o.leaning]}</div>}
               </div>
-              {o.delayLabel && (first ? <Tag>FIRST</Tag> : <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: MUTED }}>{o.delayLabel}</span>)}
+              {o.delayLabel && (first ? <Tag>FIRST</Tag> : <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 28, color: MUTED }}>{o.delayLabel}</span>)}
             </div>
           );
         })}
-        {total > shown.length && <div style={{ ...rise(frame, fps, 36), fontFamily: MONO, fontSize: 24, letterSpacing: 2, color: MUTED, marginTop: 10 }}>+ {total - shown.length} MORE ON SACHHH.COM</div>}
-        <div style={{ ...rise(frame, fps, 40), fontFamily: MONO, fontSize: 18, letterSpacing: 1.5, color: DIM, marginTop: 18 }}>LEANING LABELS ARE SACHHH'S EDITORIAL OPINION</div>
+        {total > shown.length && <div style={{ ...rise(frame, fps, 34), fontFamily: MONO, fontSize: 22, letterSpacing: 2, color: MUTED, marginTop: 10 }}>+ {total - shown.length} MORE ON SACHHH.COM</div>}
+        <div style={{ ...rise(frame, fps, 38), fontFamily: MONO, fontSize: 17, letterSpacing: 1.5, color: DIM, marginTop: 14 }}>LEANING LABELS ARE SACHHH'S EDITORIAL OPINION</div>
       </div>
     </AbsoluteFill>
   );
 };
 
-// Same story, different headlines: each outlet's own words, side by side.
 const HeadlinesVisual: React.FC<{ v: Visual }> = ({ v }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -398,14 +490,18 @@ const HeadlinesVisual: React.FC<{ v: Visual }> = ({ v }) => {
   return (
     <AbsoluteFill>
       <Glow />
-      <div style={{ position: "absolute", top: 640, left: 64, right: 64 }}>
-        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 4, color: MINT, marginBottom: 22 }}>SAME STORY · THEIR HEADLINES</div>
+      <div style={{ position: "absolute", top: 690, left: 68, right: 68 }}>
+        <div style={{ ...rise(frame, fps, 0), fontFamily: MONO, fontWeight: 700, fontSize: 24, letterSpacing: 4, color: MINT, marginBottom: 20 }}>SAME STORY · DIFFERENT HEADLINES</div>
         {rows.map((r, i) => (
-          <div key={i} style={{ ...rise(frame, fps, 6 + i * 10), background: PANEL, border: `2px solid ${LINE}`, borderLeft: `8px solid ${GREEN}`, borderRadius: 14, padding: "18px 26px", marginBottom: 14 }}>
-            <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 2.5, color: MINT, marginBottom: 6 }}>
+          <div key={i} style={{
+            ...rise(frame, fps, 5 + i * 8),
+            background: PANEL, border: `2px solid ${LINE}`, borderLeft: `8px solid ${GREEN}`,
+            borderRadius: 16, padding: "18px 26px", marginBottom: 14,
+          }}>
+            <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 21, letterSpacing: 2.5, color: MINT, marginBottom: 6 }}>
               {r.outlet.toUpperCase()}{LEANING[r.leaning || ""] ? <span style={{ color: DIM }}> · {LEANING[r.leaning || ""]}</span> : null}
             </div>
-            <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 34, lineHeight: 1.2, color: WHITE }}>“{r.headline}”</div>
+            <div style={{ fontFamily: INTER, fontWeight: 700, fontSize: 33, lineHeight: 1.22, color: WHITE }}>“{r.headline}”</div>
           </div>
         ))}
       </div>
@@ -417,34 +513,50 @@ const EndScene: React.FC<{ scene: Scene }> = ({ scene }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return (
-    <AbsoluteFill style={{ background: GREEN }}>
-      <Caption scene={scene} big dark />
-      <div style={{ ...rise(frame, fps, 30), position: "absolute", bottom: 230, left: 64, right: 64 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <span style={{ fontFamily: URDU, fontSize: 76, lineHeight: 2.1, color: WHITE, paddingTop: 10 }}>سچ</span>
-          <span style={{ fontFamily: INTER, fontWeight: 800, fontSize: 52, color: WHITE }}>sachhh.com</span>
+    <AbsoluteFill style={{
+      background: `radial-gradient(ellipse 95% 65% at 50% 42%, ${GREEN} 0%, ${GREEN_DEEP} 100%)`,
+    }}>
+      <Caption scene={scene} endCard />
+      <div style={{ ...rise(frame, fps, 24), position: "absolute", bottom: 230, left: 68, right: 68 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <span style={{ fontFamily: URDU, fontSize: 72, lineHeight: 2.1, color: WHITE, paddingTop: 10 }}>سچ</span>
+          <div>
+            <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: 48, color: WHITE, letterSpacing: -1 }}>@sachhh.news</div>
+            <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3, color: "rgba(255,255,255,0.85)", marginTop: 4 }}>FOLLOW FOR THE NEXT STORY · SACHHH.COM</div>
+          </div>
         </div>
-        <div style={{ fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: 3, color: "rgba(244,247,245,0.85)", marginTop: 6 }}>EVERY SIDE OF PAKISTAN'S NEWS · NO SPIN</div>
       </div>
     </AbsoluteFill>
   );
 };
 
 const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; maps: Record<string, { d: string; hi: boolean }[]> | null }> = ({ scene, index, props, maps }) => {
-  const fade = 1;
   const v = scene.visual;
-  if (v.type === "end") return <AbsoluteFill style={{ opacity: fade }}><EndScene scene={scene} /><Header index={index} count={props.scenes.length} dateLabel={props.dateLabel} dark /></AbsoluteFill>;
+  if (v.type === "end") {
+    return (
+      <AbsoluteFill>
+        <EndScene scene={scene} />
+        <Header index={index} count={props.scenes.length} dateLabel={props.dateLabel} endCard />
+      </AbsoluteFill>
+    );
+  }
+  const fallbackStamp = {
+    type: "stamp",
+    text: String(v.label || scene.highlight?.[0] || scene.source || "KEY FACT").toUpperCase().slice(0, 24),
+    sub: scene.source || "",
+  };
   const body = v.type === "map" ? <MapVisual v={v} shapes={maps?.[String(index)] ?? null} />
     : v.type === "stat" ? <StatVisual v={v} />
     : v.type === "quote" ? <QuoteVisual v={v} hl={scene.highlight} />
     : v.type === "claim" ? <ClaimVisual v={v} />
     : v.type === "list" ? <ListVisual v={v} />
-    : v.type === "photo" ? (props.photo ? <PhotoVisual v={v} photo={props.photo} /> : <GridCard source={scene.source} index={index} />)
+    : v.type === "photo" ? (props.photo ? <PhotoVisual v={v} photo={props.photo} /> : <StampVisual v={fallbackStamp} />)
     : v.type === "headlines" ? <HeadlinesVisual v={v} />
     : v.type === "outlets" ? <OutletsVisual outlets={props.outlets} total={props.totalOutlets} />
     : <StampVisual v={v} />;
+
   return (
-    <AbsoluteFill style={{ background: useContext(MontageOn) ? "transparent" : BG, opacity: fade }}>
+    <AbsoluteFill style={{ background: useContext(MontageOn) ? "transparent" : BG }}>
       {body}
       <Header index={index} count={props.scenes.length} dateLabel={props.dateLabel} />
       <Caption scene={scene} />
@@ -463,23 +575,23 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
   let from = 0;
   return (
     <MontageOn.Provider value={!!props.images?.length}>
-    <AbsoluteFill style={{ background: BG }}>
-      {props.images?.length ? <Montage images={props.images} /> : null}
-      {props.music && <Audio src={staticFile(props.music)} volume={0.1} />}
-      {props.scenes.map((scene, i) => {
-        const start = from;
-        from += scene.frames;
-        const accent = ["stat", "stamp", "claim"].includes(scene.visual.type);
-        return (
-          <Sequence key={i} from={start} durationInFrames={scene.frames}>
-            <SceneView scene={scene} index={i} props={props} maps={maps} />
-            {scene.vo && <Audio src={staticFile(scene.vo)} />}
-            {i > 0 && <Audio src={staticFile("sfx_whoosh.wav")} volume={0.3} />}
-            {accent && <Sequence from={6}><Audio src={staticFile("sfx_hit.wav")} volume={0.45} /></Sequence>}
-          </Sequence>
-        );
-      })}
-    </AbsoluteFill>
+      <AbsoluteFill style={{ background: BG }}>
+        {props.images?.length ? <Montage images={props.images} /> : null}
+        {props.music && <Audio src={staticFile(props.music)} volume={0.1} />}
+        {props.scenes.map((scene, i) => {
+          const start = from;
+          from += scene.frames;
+          const accent = ["stat", "stamp", "claim"].includes(scene.visual.type);
+          return (
+            <Sequence key={i} from={start} durationInFrames={scene.frames}>
+              <SceneView scene={scene} index={i} props={props} maps={maps} />
+              {scene.vo && <Audio src={staticFile(scene.vo)} />}
+              {i > 0 && <Audio src={staticFile("sfx_whoosh.wav")} volume={0.28} />}
+              {accent && <Sequence from={6}><Audio src={staticFile("sfx_hit.wav")} volume={0.42} /></Sequence>}
+            </Sequence>
+          );
+        })}
+      </AbsoluteFill>
     </MontageOn.Provider>
   );
 };

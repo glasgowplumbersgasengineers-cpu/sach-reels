@@ -4,71 +4,224 @@ import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { loadFont as loadMono } from "@remotion/google-fonts/JetBrainsMono";
 import { loadFont as loadNastaliq } from "@remotion/google-fonts/NotoNastaliqUrdu";
 
-const { fontFamily: INTER } = loadInter("normal", { weights: ["700", "800"], subsets: ["latin"] });
+const { fontFamily: INTER } = loadInter("normal", { weights: ["700", "800", "900"], subsets: ["latin"] });
 const { fontFamily: MONO } = loadMono("normal", { weights: ["500", "700"], subsets: ["latin"] });
 const { fontFamily: URDU } = loadNastaliq("normal", { weights: ["700"] });
 
-const BG = "#07130f";
-const GREEN = "#1f9d63";
+const GREEN = "#1a8f58";
+const GREEN_DEEP = "#0e5936";
+const INK = "#080a09";
+const CARD = "#0d1210";
 const MINT = "#34d399";
-const WHITE = "#f4f7f5";
-const MUTED = "#a9bfb3";
+const WHITE = "#ffffff";
 
 export type CoverProps = {
-  headline: string; topic: string; dateLabel: string; photo: string | null;
-  outlets: number; names: string[];
+  headline: string;
+  topic: string;
+  dateLabel: string;
+  photo: string | null;
+  outlets: number;
+  names: string[];
+  coverWord?: string;
+  coverStamp?: string;
+  coverSub?: string;
 };
 
-// Reel cover for the profile grid. Instagram shows the middle 3:4 of a 9:16 cover
-// on the grid (roughly y 240-1680), so everything that matters sits inside that band.
-export const Cover: React.FC<CoverProps> = ({ headline, topic, dateLabel, photo, outlets, names }) => {
-  const size = headline.length > 95 ? 66 : headline.length > 70 ? 76 : headline.length > 45 ? 88 : 100;
-  return (
-    <AbsoluteFill style={{ background: BG }}>
-      {photo ? (
-        <AbsoluteFill style={{ height: 1240 }}>
-          <Img src={staticFile(photo)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(7,19,15,0.75) 0%, rgba(7,19,15,0.05) 30%, rgba(7,19,15,0.25) 60%, #07130f 100%)" }} />
-        </AbsoluteFill>
-      ) : (
-        <AbsoluteFill style={{ background: `radial-gradient(ellipse 90% 50% at 50% 35%, rgba(31,157,99,0.35), rgba(7,19,15,0) 70%), ${BG}` }}>
-          {/* grid design: fine lines + a few lit cells, same in every cover so the profile grid looks uniform */}
-          <AbsoluteFill style={{ backgroundImage: "linear-gradient(rgba(52,211,153,0.10) 2px, transparent 2px), linear-gradient(90deg, rgba(52,211,153,0.10) 2px, transparent 2px)", backgroundSize: "135px 135px", backgroundPosition: "0 0" }} />
-          {[[1, 3], [5, 2], [6, 5], [2, 6]].map(([c, r], i) => (
-            <div key={i} style={{ position: "absolute", left: c * 135 + 2, top: r * 135 + 2, width: 133, height: 133, background: i % 2 ? "rgba(52,211,153,0.14)" : "rgba(31,157,99,0.28)" }} />
-          ))}
-          <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(7,19,15,0.2) 0%, rgba(7,19,15,0) 40%, rgba(7,19,15,0.85) 62%, #07130f 75%)" }} />
-          <div style={{ position: "absolute", top: 330, width: "100%", textAlign: "center", fontFamily: URDU, fontSize: 420, lineHeight: 2, color: "rgba(52,211,153,0.16)" }}>سچ</div>
-        </AbsoluteFill>
-      )}
+// Derive a punchy 1-2 word cover hook if the script did not supply one.
+function fallbackWord(headline: string, topic: string): string {
+  const stop = new Set([
+    "the", "a", "an", "in", "on", "at", "to", "for", "of", "and", "or", "by", "with", "from", "as",
+    "over", "after", "amid", "says", "said", "will", "new", "pakistan", "pakistani", "reports", "report",
+    "urges", "calls", "warns", "seeks", "holds", "tells", "meets", "asks", "backs", "vows", "plans",
+  ]);
+  const words = headline
+    .replace(/['"“”‘’.,:;!?()]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !stop.has(w.toLowerCase()));
+  if (!words.length) return (topic || "NEWS").toUpperCase();
+  const first = words[0].toUpperCase();
+  if (first.length >= 7 || words.length === 1) return first.slice(0, 12);
+  const second = words[1].toUpperCase();
+  return `${first} ${second}`.slice(0, 15);
+}
 
-      {/* brand row */}
-      <div style={{ position: "absolute", top: 268, left: 64, right: 64, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 16, background: "rgba(7,19,15,0.72)", borderRadius: 999, padding: "4px 28px 4px 22px" }}>
-          <span style={{ fontFamily: URDU, fontSize: 44, lineHeight: 2.1, color: MINT, paddingTop: 8 }}>سچ</span>
-          <span style={{ fontFamily: INTER, fontWeight: 800, fontSize: 36, letterSpacing: 4, color: WHITE }}>SACHHH</span>
-        </div>
-        <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 3, color: WHITE, background: GREEN, borderRadius: 10, padding: "12px 20px" }}>▶ EXPLAINED</span>
+// Trim cleanly at a word boundary so we never cut mid-word.
+function trimWords(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const idx = cut.lastIndexOf(" ");
+  return (idx > max * 0.5 ? cut.slice(0, idx) : cut).replace(/[,;:\-–—]+$/, "") + "…";
+}
+
+// @makingyoulearn-style 4-element magazine cover in SACH Green & White.
+// Instagram crops 9:16 covers to 3:4 on the profile grid (roughly y 240..1680),
+// so every visual element sits cleanly inside that safe band.
+export const Cover: React.FC<CoverProps> = ({
+  headline, topic, dateLabel, photo, outlets, names, coverWord, coverStamp, coverSub,
+}) => {
+  const bigWord = (coverWord && coverWord.trim() ? coverWord.trim() : fallbackWord(headline, topic)).toUpperCase();
+  const stamp = (coverStamp && coverStamp.trim()
+    ? coverStamp.trim()
+    : outlets > 1 ? `${outlets} OUTLETS` : dateLabel).toUpperCase();
+  const rawSub = coverSub && coverSub.trim() ? coverSub.trim() : headline;
+  const repeatsHeadline = !photo && rawSub.toLowerCase().slice(0, 28) === headline.toLowerCase().slice(0, 28);
+  const sub = repeatsHeadline
+    ? "Every major outlet's angle — no spin."
+    : trimWords(rawSub, 68);
+
+  const longestLine = Math.max(...bigWord.split(/\s+/).map((w) => w.length), 4);
+  const wordSize = bigWord.includes(" ")
+    ? (longestLine > 8 ? 148 : 176)
+    : (bigWord.length > 9 ? 140 : bigWord.length > 6 ? 178 : 216);
+
+  const cardHeadlineSize = headline.length > 85 ? 36 : headline.length > 55 ? 42 : 48;
+
+  return (
+    <AbsoluteFill style={{
+      background: `radial-gradient(ellipse 95% 65% at 50% 42%, ${GREEN} 0%, ${GREEN_DEEP} 100%)`,
+    }}>
+      {/* Subtle filmic vignette for depth, zero grid squares */}
+      <AbsoluteFill style={{
+        background: "radial-gradient(circle at 50% 48%, rgba(255,255,255,0.06) 0%, rgba(8,10,9,0.32) 100%)",
+      }} />
+
+      {/* 1. Top Eyebrow (inside 3:4 safe band) */}
+      <div style={{
+        position: "absolute", top: 274, left: 64, right: 64,
+        display: "flex", justifyContent: "center", alignItems: "center", gap: 14,
+      }}>
+        <span style={{
+          fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 5,
+          color: "rgba(255,255,255,0.9)",
+        }}>A SACHHH STORY</span>
+        <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 22 }}>·</span>
+        <span style={{
+          fontFamily: URDU, fontSize: 38, lineHeight: 2.0, color: WHITE, paddingTop: 4,
+        }}>سچ</span>
       </div>
 
-      {/* story */}
-      <div style={{ position: "absolute", top: 1020, left: 64, right: 64, bottom: 240, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-        <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 28, letterSpacing: 4, color: MINT, marginBottom: 22 }}>
-          {topic.toUpperCase()} · {dateLabel.toUpperCase()}
+      {/* 2. Giant 1-2 Word White Headline behind centerpiece */}
+      <div style={{
+        position: "absolute", top: 370, left: 40, right: 40,
+        display: "flex", justifyContent: "center", textAlign: "center",
+      }}>
+        <div style={{
+          fontFamily: INTER, fontWeight: 900, fontSize: wordSize, lineHeight: 0.92,
+          letterSpacing: -6, color: WHITE,
+          textShadow: "0 14px 40px rgba(8,10,9,0.28)",
+          maxWidth: 1000, wordBreak: "break-word",
+        }}>
+          {bigWord}
         </div>
-        <div style={{ fontFamily: INTER, fontWeight: 800, fontSize: size, lineHeight: 1.08, letterSpacing: -2, color: WHITE }}>{headline}</div>
-        {outlets > 1 && (
-          <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 34 }}>
-            <span style={{ fontFamily: MONO, fontWeight: 700, fontSize: 26, letterSpacing: 2, color: BG, background: MINT, borderRadius: 8, padding: "8px 16px", whiteSpace: "nowrap" }}>{outlets} OUTLETS</span>
-            <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: 1.5, color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{names.slice(0, 3).join(" · ").toUpperCase()}</span>
+      </div>
+
+      {/* 3. Centerpiece Visual overlapping the lower half of the giant word */}
+      <div style={{
+        position: "absolute", top: 690, left: 0, right: 0,
+        display: "flex", justifyContent: "center", alignItems: "center",
+      }}>
+        {photo ? (
+          <div style={{
+            width: 560, height: 560, borderRadius: 999, overflow: "hidden",
+            border: `8px solid ${INK}`,
+            boxShadow: "0 30px 70px rgba(8,10,9,0.55), 0 0 0 3px rgba(255,255,255,0.22)",
+            position: "relative",
+          }}>
+            <Img src={staticFile(photo)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            <div style={{
+              position: "absolute", inset: 0,
+              boxShadow: "inset 0 0 50px rgba(8,10,9,0.45)",
+              borderRadius: 999,
+            }} />
+          </div>
+        ) : (
+          <div style={{
+            width: 820, minHeight: 450, background: CARD,
+            borderRadius: 24, padding: "44px 48px 66px",
+            border: "3px solid rgba(255,255,255,0.16)",
+            boxShadow: "0 34px 80px rgba(8,10,9,0.6)",
+            transform: "rotate(-2.2deg)",
+            display: "flex", flexDirection: "column", justifyContent: "space-between",
+          }}>
+            <div>
+              <div style={{
+                display: "flex", justifyContent: "space-between", alignItems: "center",
+                fontFamily: MONO, fontWeight: 700, fontSize: 20, letterSpacing: 3,
+                color: MINT, marginBottom: 22,
+              }}>
+                <span>{(topic || "PAKISTAN").toUpperCase()}</span>
+                <span style={{ color: "rgba(255,255,255,0.5)" }}>{dateLabel.toUpperCase()}</span>
+              </div>
+              <div style={{
+                fontFamily: INTER, fontWeight: 800, fontSize: cardHeadlineSize,
+                lineHeight: 1.15, letterSpacing: -1.2, color: WHITE,
+              }}>
+                {headline}
+              </div>
+            </div>
+            <div style={{ marginTop: 34, paddingTop: 22, borderTop: "2px solid rgba(255,255,255,0.10)" }}>
+              <div style={{
+                fontFamily: MONO, fontWeight: 500, fontSize: 19, letterSpacing: 2,
+                color: "rgba(255,255,255,0.62)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+              }}>
+                {outlets > 1
+                  ? `${outlets} OUTLETS · ${names.slice(0, 3).join(" · ").toUpperCase()}`
+                  : "SACHHH.COM · VERIFIED REPORTING"}
+              </div>
+            </div>
           </div>
         )}
       </div>
 
-      {/* footer */}
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 210, background: GREEN, display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
-        <span style={{ fontFamily: INTER, fontWeight: 800, fontSize: 44, color: WHITE }}>sachhh.com</span>
-        <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 24, letterSpacing: 3, color: "rgba(244,247,245,0.85)" }}>EVERY SIDE · NO SPIN</span>
+      {/* 4. Tilted Black-with-White-Border Stamp Pill */}
+      <div style={{
+        position: "absolute", top: 1185, left: 64, right: 64,
+        display: "flex", justifyContent: "center",
+      }}>
+        <div style={{
+          transform: "rotate(-3deg)",
+          background: INK,
+          border: `5px solid ${WHITE}`,
+          borderRadius: 12,
+          padding: "14px 36px",
+          boxShadow: "0 18px 40px rgba(8,10,9,0.55)",
+          fontFamily: INTER, fontWeight: 900,
+          fontSize: stamp.length > 16 ? 44 : 56,
+          letterSpacing: -0.5, color: WHITE, textAlign: "center",
+          maxWidth: 900,
+        }}>
+          {stamp}
+        </div>
+      </div>
+
+      {/* 5. Short Punchy White Subtitle on Dark Bar */}
+      <div style={{
+        position: "absolute", top: 1350, left: 84, right: 84,
+        display: "flex", justifyContent: "center",
+      }}>
+        <div style={{
+          background: "rgba(8,10,9,0.88)",
+          borderRadius: 10,
+          padding: "14px 26px",
+          fontFamily: INTER, fontWeight: 700, fontSize: 36, lineHeight: 1.22,
+          color: WHITE, textAlign: "center",
+          boxShadow: "0 12px 28px rgba(8,10,9,0.35)",
+        }}>
+          {sub}
+        </div>
+      </div>
+
+      {/* 6. Subtle Bottom Signature inside 3:4 Safe Zone */}
+      <div style={{
+        position: "absolute", top: 1585, left: 64, right: 64,
+        display: "flex", justifyContent: "center", alignItems: "center", gap: 16,
+        fontFamily: MONO, fontWeight: 700, fontSize: 21, letterSpacing: 4,
+        color: "rgba(255,255,255,0.84)",
+      }}>
+        <span>@SACHHH.NEWS</span>
+        <span style={{ opacity: 0.45 }}>·</span>
+        <span>NO OPINIONS. JUST THE NEWS.</span>
       </div>
     </AbsoluteFill>
   );

@@ -8,7 +8,17 @@ const defaults: ExplainerProps = {
   dateLabel: "5 Dec 2026", outlets: [], totalOutlets: 0, photo: null, music: null, mapsFile: null,
 };
 
-const coverDefaults: CoverProps = { headline: "Sample headline for the reel cover", topic: "Politics", dateLabel: "Sat 5 Dec", photo: null, outlets: 12, names: ["Dawn", "Geo News", "ARY News"] };
+const coverDefaults: CoverProps = {
+  headline: "Sample headline for the reel cover",
+  topic: "Politics",
+  dateLabel: "Sat 5 Dec",
+  photo: null,
+  outlets: 12,
+  names: ["Dawn", "Geo News", "ARY News"],
+  coverWord: "EXPLAINED",
+  coverStamp: "12 OUTLETS",
+  coverSub: "What every major Pakistani outlet reported.",
+};
 
 const Root: React.FC = () =>
   React.createElement(React.Fragment, null, React.createElement(Composition, {

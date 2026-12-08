@@ -153,7 +153,7 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   }
 }
 if (!written) { console.log("No story right now that passes the quality rules (3+ outlets, enough clear reporting)."); process.exit(0); }
-const { scenes: drafted, captionHook, model } = written;
+const { scenes: drafted, captionHook, model, coverWord, coverStamp, coverSub } = written;
 // "Same story, their headlines": each outlet's own headline, when they differ.
 {
   const words = (t) => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w.length > 3));
@@ -220,10 +220,21 @@ await renderMedia({
 // Branded grid cover (Instagram otherwise picks a frame, often the plain green end card).
 const cover = out.replace(/\.mp4$/, ".cover.jpg");
 try {
+  // Derive punchy MYL-style cover stamp/sub fallbacks if no-AI mode ran.
+  const firstStat = scenes.find((s) => s.visual.type === "stat");
+  const fallbackStamp = firstStat
+    ? `${firstStat.visual.value} ${String(firstStat.visual.label || "").split(" ")[0]}`.trim().slice(0, 20)
+    : `${outlets.length} OUTLETS`;
   const coverProps = {
     headline: String(story.title).replace(/\s+/g, " ").trim().slice(0, 120),
-    topic: story.topic || "Pakistan", dateLabel: props.dateLabel, photo: props.photo,
-    outlets: outlets.length, names: outlets.map((o) => o.name),
+    topic: story.topic || "Pakistan",
+    dateLabel: props.dateLabel,
+    photo: props.photo,
+    outlets: outlets.length,
+    names: outlets.map((o) => o.name),
+    coverWord: coverWord || "",
+    coverStamp: coverStamp || fallbackStamp,
+    coverSub: coverSub || captionHook || String(story.title).replace(/\s+/g, " ").trim().slice(0, 68),
   };
   const coverComp = await selectComposition({ serveUrl, id: "Cover", inputProps: coverProps, browserExecutable, chromiumOptions: GL });
   await renderStill({ composition: coverComp, serveUrl, output: cover, inputProps: coverProps, imageFormat: "jpeg", jpegQuality: 90, browserExecutable, chromiumOptions: GL });
