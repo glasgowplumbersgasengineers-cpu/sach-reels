@@ -1,5 +1,23 @@
 [
   {
+    "story_id": "24afc036-ecfe-4e88-9c45-8d264bc7d4a3",
+    "title": "NEPRA approves Rs2.86 per unit forward-looking fuel adjustment for three months",
+    "reasons": [
+      "unfinished sentence: \"Three‑month power price jump hits Karachi households\"",
+      "unfinished sentence: \"NEPRA approved a Rs2.86 per unit electricity hike\"",
+      "number 86 not found in any outlet's report",
+      "unfinished sentence: \"The adjustment applies nationwide, from Islamabad to Karachi\"",
+      "unfinished sentence: \"FFCA of Rs2.86/kWh approved for Oct‑Dec 2026\"",
+      "unfinished sentence: \"The fuel charge adds Rs2.86 per kilowatt hour\"",
+      "number 2.86 not found in any outlet's report",
+      "unfinished sentence: \"Charges apply in December 2026, January 2027, February 2027\"",
+      "unfinished sentence: \"The extra charge appears separately on consumer bills\"",
+      "unfinished sentence: \"Power Division originally proposed Rs3.04 per unit\"",
+      "unfinished sentence: \"Regulator mandates safeguards against over‑recovery\""
+    ],
+    "at": "2026-12-09T07:02:41.473Z"
+  },
+  {
     "story_id": "ebbda750-342c-4ced-8193-c060e2df4274",
     "title": "Cabinet greenlights extension of KP governor's rule ahead of parliament's joint session",
     "reasons": [
@@ -41,66 +59,5 @@
       "stamp \"RATE REVIEW\" is not in its sentence"
     ],
     "at": "2026-12-07T07:16:16.806Z"
-  },
-  {
-    "story_id": "4ac8f259-ea82-4539-a6ca-c6c4997383af",
-    "title": "Pakistan says huge car bomb used in mine attack, blames India",
-    "reasons": [
-      "stamp \"2000\" is not in its sentence",
-      "stamp \"RAW accused\" is not in its sentence",
-      "line 1 and line 2 convey the same fact about the bomb weight, which is a duplicate statement"
-    ],
-    "at": "2026-12-07T05:30:56.048Z"
-  },
-  {
-    "story_id": "57000e83-8028-4398-95f8-9c4f443cee17",
-    "title": "Pakistan seeks German, EU cooperation against terrorist groups, support networks",
-    "reasons": [
-      "number 7 not found in any outlet's report",
-      "stamp \"Ishaq Dar meeting Wadephul\" is not in its sentence",
-      "stamp \"MEETING\" is not in its sentence"
-    ],
-    "at": "2026-12-07T02:02:57.001Z"
-  },
-  {
-    "story_id": "06454b70-cd53-4893-88a0-436e4ae0f701",
-    "title": "Khawaja Asif accuses India of targeting Reko Diq investment",
-    "reasons": [
-      "stamp \"REJECTED\" is not in its sentence",
-      "line 1: vague 'stamp India' and uncredited claim",
-      "line 3: repeats content of line 1 without new info",
-      "line 4: statement about Fitna al-Hindustan lacks context and could be defamation",
-      "line 5: unverified accusation that R&AW orchestrated the attack and lacks a clear source",
-      "line 6: list of employees does not add to story and may mislead"
-    ],
-    "at": "2026-12-07T02:02:14.950Z"
-  },
-  {
-    "story_id": "c4a257f3-779f-4d34-aaf8-a7fa9bbf48c4",
-    "title": "FM Dar urges Germany, EU to act against terrorist groups, sponsors after Reko Diq attack",
-    "reasons": [
-      "unfinished sentence: \"Nine workers killed at Reko Diq mining site\"",
-      "number 9 not found in any outlet's report",
-      "unfinished sentence: \"ck struck the Reko Diq mining project in Chagai, Balochistan\"",
-      "unfinished sentence: \"Pakistan says India sponsored the Reko Diq attack\"",
-      "unfinished sentence: \"aid Germany must back a global crackdown on terrorist groups\"",
-      "unfinished sentence: \"1,500 hostages were rescued after security forces intervened\"",
-      "unfinished sentence: \"urity forces praised for swift, large‑scale rescue operation\"",
-      "stamp \"Security praised\" is not in its sentence",
-      "unfinished sentence: \"lled on Germany and the EU to act against terrorist sponsors\"",
-      "unfinished sentence: \"Germany, Iran and Pakistan publicly condemned the attack\"",
-      "line 5: claims 1,500 hostages rescued which is not corroborated and likely incorrect for a mining site incident",
-      "line 6: praises security forces for a large-scale rescue operation that is not supported by any credible source"
-    ],
-    "at": "2026-12-07T02:01:16.157Z"
-  },
-  {
-    "story_id": "95774763-8bab-47e6-b038-cfe57ecebd65",
-    "title": "Mohsin Naqvi briefs PM on Reko Diq operation, law and order situation",
-    "reasons": [
-      "number 23 not found in any outlet's report",
-      "line 4: unclear reference to ‘its entry’; context is missing, making the statement ambiguous and potentially misleading"
-    ],
-    "at": "2026-12-06T16:01:17.315Z"
   }
 ]
