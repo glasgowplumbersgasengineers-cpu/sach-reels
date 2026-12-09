@@ -30,5 +30,9 @@
  "hafizabad|pakistan": {
   "lat": 32.0719134,
   "lon": 73.6884523
+ },
+ "balochistan|pakistan": {
+  "lat": 28,
+  "lon": 66
  }
 }
