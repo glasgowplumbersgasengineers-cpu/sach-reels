@@ -77,8 +77,8 @@ function addVoice(scenes) {
   return scenes.map((s, i) => {
     const t = tts[`s${i}`];
     const spoken = t.words.length ? t.words[t.words.length - 1].e : t.duration;
-    const min = s.visual.type === "map" ? 2.6 : 1.6;
-    const tail = s.visual.type === "end" ? 1.4 : 0.15;
+    const min = s.visual.type === "map" ? 2.1 : 1.3;
+    const tail = s.visual.type === "end" ? 1.1 : 0.06;
     return { ...s, vo: t.file, words: t.words, frames: Math.ceil(Math.max(min, spoken + tail) * FPS) };
   });
 }
@@ -167,7 +167,7 @@ const { scenes: drafted, captionHook, model, coverWord, coverStamp, coverSub } =
   }
   if (rows.length >= 3) {
     const at = drafted.findIndex((s) => s.visual.type === "outlets");
-    drafted.splice(at > -1 ? at : drafted.length - 1, 0, { say: `Same story. ${rows.length} outlets, ${rows.length} different headlines.`, highlight: ["different"], source: "OUTLETS' OWN HEADLINES", visual: { type: "headlines", items: rows } });
+    drafted.splice(at > -1 ? at : drafted.length - 1, 0, { say: `Now watch how ${rows.length} different outlets framed this exact same story.`, highlight: ["different", "framed"], source: "OUTLETS' OWN HEADLINES", visual: { type: "headlines", items: rows } });
   }
 }
 console.log(`Script (${model}): ${drafted.length} scenes`);

@@ -442,6 +442,15 @@ const TopicGraphic: React.FC<{ kind: GraphicKind }> = ({ kind }) => {
   );
 };
 
+const GRAPHIC_LABEL: Record<GraphicKind, string> = {
+  atom: "NUCLEAR & ENERGY WATCH",
+  globe: "DIPLOMACY & GLOBAL BRIEFING",
+  radar: "REGIONAL SECURITY MONITOR",
+  chart: "ECONOMIC IMPACT",
+  seats: "PARLIAMENT & POLICY",
+  signal: "LIVE REPORTING",
+};
+
 // High-impact @makingyoulearn tilted white-bordered brand stamp pill + animated topic graphic
 const StampVisual: React.FC<{ v: Visual; say: string; index: number }> = ({ v, say, index }) => {
   const frame = useCurrentFrame();
@@ -453,12 +462,22 @@ const StampVisual: React.FC<{ v: Visual; say: string; index: number }> = ({ v, s
     <AbsoluteFill>
       <Glow />
       <div style={{
-        position: "absolute", top: 690, left: 48, right: 48,
+        position: "absolute", top: 660, left: 48, right: 48,
         display: "flex", flexDirection: "column", alignItems: "center",
       }}>
-        <TopicGraphic kind={kind} />
         <div style={{
-          marginTop: 22,
+          ...rise(frame, fps, 0),
+          fontFamily: MONO, fontWeight: 700, fontSize: 19, letterSpacing: 4,
+          color: MINT, background: "rgba(26,143,88,0.14)", border: `1.5px solid ${LINE}`,
+          padding: "6px 18px", borderRadius: 999, marginBottom: 14,
+        }}>
+          ● {GRAPHIC_LABEL[kind]}
+        </div>
+        <div style={{ transform: "scale(1.08)" }}>
+          <TopicGraphic kind={kind} />
+        </div>
+        <div style={{
+          marginTop: 20,
           transform: `rotate(-2.5deg) scale(${1.5 - s * 0.5})`,
           opacity: Math.min(1, s * 1.4),
           background: GREEN,
@@ -770,10 +789,11 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
       </AbsoluteFill>
     );
   }
+  const fallbackText = String(v.label || scene.highlight?.[0] || "KEY DETAIL").toUpperCase().slice(0, 24);
   const fallbackStamp = {
     type: "stamp",
-    text: String(v.label || scene.highlight?.[0] || scene.source || "KEY FACT").toUpperCase().slice(0, 24),
-    sub: scene.source || "",
+    text: fallbackText,
+    sub: scene.source && scene.source.toUpperCase() !== fallbackText ? scene.source : "",
   };
   const body = v.type === "map" ? <MapVisual v={v} shapes={maps?.[String(index)] ?? null} />
     : v.type === "stat" ? <StatVisual v={v} />
@@ -796,6 +816,9 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
 };
 
 export const Explainer: React.FC<ExplainerProps> = (props) => {
+  const frame = useCurrentFrame();
+  const total = Math.max(1, totalFrames(props));
+  const pct = Math.min(100, (frame / total) * 100);
   const [maps, setMaps] = useState<Record<string, { d: string; hi: boolean }[]> | null>(null);
   const [handle] = useState(() => (props.mapsFile ? delayRender("maps") : null));
   useEffect(() => {
@@ -821,6 +844,10 @@ export const Explainer: React.FC<ExplainerProps> = (props) => {
             </Sequence>
           );
         })}
+        {/* Sleek top retention progress bar across the full reel */}
+        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 8, background: "rgba(255,255,255,0.10)", zIndex: 50 }}>
+          <div style={{ height: "100%", width: `${pct}%`, background: `linear-gradient(90deg, ${GREEN}, ${MINT})` }} />
+        </div>
       </AbsoluteFill>
     </MontageOn.Provider>
   );
