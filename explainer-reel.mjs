@@ -27,7 +27,7 @@ const GEOCACHE = path.join(STATE_DIR, "geocache.json");
 const CREDS = "D:/master-credentials.json";
 const MUSIC_DIR = fs.existsSync("D:/1ps-motion-studio/music/pixabay") ? "D:/1ps-motion-studio/music/pixabay" : path.join(ROOT, "assets", "music");
 const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617623.mp3", "ambient-soft-495878.mp3", "corporate-technology-602443.mp3"];
-const VOICE = "en-IN-PrabhatNeural";
+const VOICE = "en-US-AndrewMultilingualNeural";
 const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null; };
 
 async function publish(out, caption, storyId, cover) {
@@ -76,9 +76,10 @@ function addVoice(scenes) {
   try { tts = JSON.parse(line); } catch { throw new Error(`voice failed: ${(r.stderr || "").slice(-400)}`); }
   return scenes.map((s, i) => {
     const t = tts[`s${i}`];
-    const spoken = t.words.length ? t.words[t.words.length - 1].e : t.duration;
+    // Clips are cut mid-pause from one continuous take, so play each clip whole.
+    const spoken = Math.max(t.duration || 0, t.words.length ? t.words[t.words.length - 1].e : 0);
     const min = s.visual.type === "map" ? 2.1 : 1.3;
-    const tail = s.visual.type === "end" ? 1.1 : 0.06;
+    const tail = s.visual.type === "end" ? 1.1 : 0;
     return { ...s, vo: t.file, words: t.words, frames: Math.ceil(Math.max(min, spoken + tail) * FPS) };
   });
 }

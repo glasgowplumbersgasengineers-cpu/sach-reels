@@ -18,33 +18,21 @@ import soundfile as sf
 
 
 PRONUNCIATION_MAP = [
-    (r"\bRs\.?\s?(\d[\d,.]*)\s*(bn|billion|mn|million|trillion|crore|lakh)?\b",
+    (r"\bRs\.?\s?(\d[\d,.]*\d|\d)(?:\s*(bn|billion|mn|million|trillion|crore|lakh)\b)?",
      lambda m: f"{m.group(1)} {m.group(2) + ' ' if m.group(2) else ''}rupees"),
-    (r"\$(\d[\d,.]*)\s*(bn|billion|mn|million|trillion)?\b",
+    (r"\$(\d[\d,.]*\d|\d)(?:\s*(bn|billion|mn|million|trillion)\b)?",
      lambda m: f"{m.group(1)} {m.group(2) + ' ' if m.group(2) else ''}dollars"),
+    # Only words the voice reads as acronyms by mistake. No hyphenated respellings:
+    # they make the voice stop between syllables.
     (r"\bNEPRA\b", "Nepra"),
     (r"\bOGRA\b", "Ogra"),
     (r"\bNADRA\b", "Nadra"),
     (r"\bPEMRA\b", "Pemra"),
-    (r"\bCPEC\b", "C-pec"),
+    (r"\bCPEC\b", "Seepeck"),
     (r"\bSBP\b", "State Bank of Pakistan"),
-    (r"\bFBR\b", "F B R"),
-    (r"\bIMF\b", "I M F"),
-    (r"\bISPR\b", "I S P R"),
-    (r"\bPML-?N\b", "P M L N"),
-    (r"\bPTI\b", "P T I"),
-    (r"\bPPP\b", "P P P"),
+    (r"\bPML-?N\b", "PMLN"),
     (r"\bSACHHH\b|\bSACH\b", "such"),
     (r"sachhh\.com(?:/app)?", "such dot com"),
-    (r"\bIslamabad\b", "Islaam-a-baad"),
-    (r"\bMakkah\b", "Mak-kah"),
-    (r"\bMadinah\b", "Ma-dee-nah"),
-    (r"\bQuran\b", "Qur-aan"),
-    (r"\bShariah?\b", "Sha-ree-ah"),
-    (r"\bZakat\b", "Za-kaat"),
-    (r"\bMasjid\b", "Mas-jid"),
-    (r"\bRamadan\b", "Ra-ma-daan"),
-    (r"\bEid\b", "Eed"),
     (r"\bTurkiye\b|\bTürkiye\b", "Turkey"),
 ]
 
