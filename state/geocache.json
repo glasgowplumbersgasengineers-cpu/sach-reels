@@ -34,5 +34,9 @@
  "balochistan|pakistan": {
   "lat": 28,
   "lon": 66
+ },
+ "washington d.c.|usa": {
+  "lat": 38.8950982,
+  "lon": -77.0363849
  }
 }
