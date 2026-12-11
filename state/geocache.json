@@ -46,5 +46,9 @@
  "islamabad|pakistan": {
   "lat": 33.6938118,
   "lon": 73.0651511
+ },
+ "new york|united states of america": {
+  "lat": 40.7127281,
+  "lon": -74.0060152
  }
 }
