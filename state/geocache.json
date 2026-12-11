@@ -38,5 +38,13 @@
  "washington d.c.|usa": {
   "lat": 38.8950982,
   "lon": -77.0363849
+ },
+ "washington, d.c.|united states of america": {
+  "lat": 38.8950982,
+  "lon": -77.0363849
+ },
+ "islamabad|pakistan": {
+  "lat": 33.6938118,
+  "lon": 73.0651511
  }
 }
