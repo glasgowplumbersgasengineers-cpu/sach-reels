@@ -1,5 +1,14 @@
 [
   {
+    "story_id": "abfbe894-b022-4517-b04e-a59f3cd352e6",
+    "title": "25 terror groups operating in Afghanistan pose threat to world: Naqvi",
+    "reasons": [
+      "stamp \"EXPAND COOP\" is not in its sentence",
+      "line 3: description 'quote Called on Interior Minister Mohsin Naqvi' does not match content about US Under Secretary Allison Hooker attending the meeting"
+    ],
+    "at": "2026-12-12T02:01:07.192Z"
+  },
+  {
     "story_id": "4afba95a-0acd-4aba-9e43-e856c7bac0c1",
     "title": "Pak-Afghan borders to remain closed until security situation improves: Senate told",
     "reasons": [
@@ -36,14 +45,5 @@
       "stamp \"SBP DATA\" is not in its sentence"
     ],
     "at": "2026-12-10T09:16:19.561Z"
-  },
-  {
-    "story_id": "96622db9-e76a-4c2f-bbf5-eb87ed904b2f",
-    "title": "Mohsin Naqvi calls on political parties to agree on new administrative units",
-    "reasons": [
-      "number 1 not found in any outlet's report",
-      "stamp \"SYSTEM RESET\" is not in its sentence"
-    ],
-    "at": "2026-12-09T13:01:24.005Z"
   }
 ]

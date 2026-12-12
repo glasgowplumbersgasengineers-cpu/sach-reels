@@ -50,5 +50,9 @@
  "new york|united states of america": {
   "lat": 40.7127281,
   "lon": -74.0060152
+ },
+ "karachi|pakistan": {
+  "lat": 24.8546842,
+  "lon": 67.0207055
  }
 }
