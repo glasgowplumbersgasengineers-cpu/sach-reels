@@ -1,5 +1,15 @@
 [
   {
+    "story_id": "b56f7d5c-4772-49ff-aefe-3eea95598b63",
+    "title": "PM Shehbaz ranks among most-watched UN speakers",
+    "reasons": [
+      "number 1 not found in any outlet's report",
+      "stamp \"1M+\" is not in its sentence",
+      "line 3: duplicate claim about view count already stated in line 1"
+    ],
+    "at": "2026-12-12T17:31:24.119Z"
+  },
+  {
     "story_id": "15fb2d1e-06ba-429c-bb2d-b58ef5e44b88",
     "title": "IMF Approves $1.205B for Pakistan After Key Programme Reviews",
     "reasons": [
@@ -61,13 +71,5 @@
       "stamp \"LAW\" is not in its sentence"
     ],
     "at": "2026-12-11T02:01:07.586Z"
-  },
-  {
-    "story_id": "1f53109f-edd7-4b78-b3b6-0b3474286d12",
-    "title": "Pakistan Receives $3.69 Billion in Remittances in November 2026",
-    "reasons": [
-      "stamp \"SBP DATA\" is not in its sentence"
-    ],
-    "at": "2026-12-10T09:16:19.561Z"
   }
 ]
