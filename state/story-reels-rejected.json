@@ -1,5 +1,44 @@
 [
   {
+    "story_id": "03d2b4f2-3589-4033-81ef-3e6f158d42d0",
+    "title": "PM pledges more assistance as security situation improves in KP",
+    "reasons": [
+      "unfinished sentence: \"12 districts under emergency rule in KP\"",
+      "unfinished sentence: \"PM Shehbaz Sharif declared a new era in KP\"",
+      "unfinished sentence: \"hanked Field Marshal Syed Asim Munir for crushing terrorists\"",
+      "unfinished sentence: \"The Federal Apex Committee met in Peshawar on Monday\"",
+      "unfinished sentence: \"PM pledged Rs160 billion for development projects in KP\"",
+      "number 160 not found in any outlet's report",
+      "unfinished sentence: \"He will chair the Apex Committee and review the situation\""
+    ],
+    "at": "2026-12-14T12:18:22.677Z"
+  },
+  {
+    "story_id": "2f1a16ca-2d5d-4ce1-b98e-4c636a4225ed",
+    "title": "Two polio vaccinators shot dead in KP's Bajaur, two days after policeman's killing",
+    "reasons": [
+      "unfinished sentence: \"olio workers killed, then their attackers shot dead same day\"",
+      "number 2 not found in any outlet's report",
+      "unfinished sentence: \"occurred in Larra Baandah area within Loyesim Police Station\"",
+      "unfinished sentence: \"han Zeb Mohmand said a CTD jawan also martyred in cross‑fire\"",
+      "unfinished sentence: \"Earlier constable died near Phatak Mela Ground in Bajaur\"",
+      "unfinished sentence: \"they killed two suspected attackers in a follow‑up operation\""
+    ],
+    "at": "2026-12-14T12:16:48.243Z"
+  },
+  {
+    "story_id": "fe3f4318-573c-4faa-a9a1-1ee04b92519b",
+    "title": "PM Shehbaz says 'positive reports' emerging on KP security after governor's rule imposition",
+    "reasons": [
+      "unfinished sentence: \"Rs60 billion poured into K‑P welfare projects\"",
+      "number 60 not found in any outlet's report",
+      "unfinished sentence: \" praised governor's rule after emergency meeting in Peshawar\"",
+      "unfinished sentence: \"The Apex Committee met in Peshawar to review KP security\"",
+      "unfinished sentence: \"PM credited the CDF and COAS for security gains\""
+    ],
+    "at": "2026-12-14T12:16:03.473Z"
+  },
+  {
     "story_id": "5c8400d5-01a4-4dff-9e82-f0884612c344",
     "title": "PM Shehbaz approves free emergency treatment at Shaikh Zayed Hospital from Jan 1",
     "reasons": [
@@ -16,68 +55,5 @@
       "line 3: duplicate claim about view count already stated in line 1"
     ],
     "at": "2026-12-12T17:31:24.119Z"
-  },
-  {
-    "story_id": "15fb2d1e-06ba-429c-bb2d-b58ef5e44b88",
-    "title": "IMF Approves $1.205B for Pakistan After Key Programme Reviews",
-    "reasons": [
-      "number 8 not found in any outlet's report"
-    ],
-    "at": "2026-12-12T07:32:14.863Z"
-  },
-  {
-    "story_id": "35a6e001-cd0c-44f2-99e2-2ac7f35cd34c",
-    "title": "US limits consulate staff movement in Karachi over security concerns",
-    "reasons": [
-      "stamp \"US Consulate Karachi\" is not in its sentence"
-    ],
-    "at": "2026-12-12T06:46:38.175Z"
-  },
-  {
-    "story_id": "c0e4ef58-0159-451a-b841-a4360c22d2e1",
-    "title": "Pakistan warns maritime instability in Hormuz and Red Sea threatens global peace",
-    "reasons": [
-      "stamp \"Ambassador Syed Haider Shah at UN\" is not in its sentence"
-    ],
-    "at": "2026-12-12T06:46:14.335Z"
-  },
-  {
-    "story_id": "abfbe894-b022-4517-b04e-a59f3cd352e6",
-    "title": "25 terror groups operating in Afghanistan pose threat to world: Naqvi",
-    "reasons": [
-      "stamp \"EXPAND COOP\" is not in its sentence",
-      "line 3: description 'quote Called on Interior Minister Mohsin Naqvi' does not match content about US Under Secretary Allison Hooker attending the meeting"
-    ],
-    "at": "2026-12-12T02:01:07.192Z"
-  },
-  {
-    "story_id": "4afba95a-0acd-4aba-9e43-e856c7bac0c1",
-    "title": "Pak-Afghan borders to remain closed until security situation improves: Senate told",
-    "reasons": [
-      "number 11592 not found in any outlet's report",
-      "number 367 not found in any outlet's report",
-      "number 89000 not found in any outlet's report",
-      "number 5 not found in any outlet's report"
-    ],
-    "at": "2026-12-11T12:16:19.918Z"
-  },
-  {
-    "story_id": "dddce9c0-6157-42f8-968c-7a52b0fc853a",
-    "title": "Ishaq Dar sees economic opportunities in global ucertainty at Islamabad Conclave 2026",
-    "reasons": [
-      "number 6 not found in any outlet's report",
-      "number 2 not found in any outlet's report"
-    ],
-    "at": "2026-12-11T02:02:08.278Z"
-  },
-  {
-    "story_id": "9796bda9-bd9b-4a21-975c-b1cc2503f992",
-    "title": "PM launches National Policy to end Violence Against Women and Girls",
-    "reasons": [
-      "stamp \"NEW POLICY\" is not in its sentence",
-      "stamp \"PM at ceremony\" is not in its sentence",
-      "stamp \"LAW\" is not in its sentence"
-    ],
-    "at": "2026-12-11T02:01:07.586Z"
   }
 ]
