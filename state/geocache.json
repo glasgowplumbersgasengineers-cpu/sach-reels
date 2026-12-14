@@ -58,5 +58,9 @@
  "milan|italy": {
   "lat": 45.4641943,
   "lon": 9.1896346
+ },
+ "peshawar|pakistan": {
+  "lat": 34.0123846,
+  "lon": 71.5787458
  }
 }
