@@ -11,6 +11,7 @@ import path from "path";
 import { spawnSync } from "child_process";
 import { ROOT, OUT_DIR, STATE_DIR, CHROME, FPS } from "./config.mjs";
 import { SUPABASE, pickStory, loadOutletDirectory, buildOutlets, fetchPhoto } from "./lib/story-data.mjs";
+import { fetchPakistanTrends, fetchInstagramLearnings, formatLearningsForPrompt } from "./lib/learn-ig.mjs";
 import { writeScript, buildMaterial } from "./lib/reel-script.mjs";
 import { checkRules, aiReview } from "./lib/reel-qa.mjs";
 import { extractiveScript } from "./lib/extractive-script.mjs";
@@ -103,10 +104,15 @@ function reject(id, title, reasons) {
   rejected.unshift({ story_id: id, title, reasons, at: new Date().toISOString() });
   fs.writeFileSync(REJECTED, JSON.stringify(rejected.slice(0, 100), null, 2));
 }
+const [pkTrends, igInsights] = await Promise.all([fetchPakistanTrends(), fetchInstagramLearnings()]);
+const learnings = formatLearningsForPrompt(igInsights, pkTrends);
+if (pkTrends.length) console.log(`PK Trends (${pkTrends.length}): ${pkTrends.slice(0, 6).join(", ")}`);
+if (igInsights?.account?.followers_count) console.log(`IG @${igInsights.account.username}: ${igInsights.account.followers_count} followers, avg reel plays ${igInsights.summary?.avgReelPlays ?? 0}`);
+
 const tried = new Set(arg("--story") ? [] : rejected.map((r) => r.story_id));
 let story, coverages, outlets, hasPhoto, written;
 for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++) {
-  const picked = await pickStory(POSTED, arg("--story"), tried);
+  const picked = await pickStory(POSTED, arg("--story"), tried, { trends: pkTrends, topTopics: igInsights?.topTopics || [] });
   if (!picked) break;
   ({ story, coverages } = picked);
   tried.add(story.id);
@@ -120,7 +126,7 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   // AI script when free quota is left; otherwise (or if it fails its checks) a script made
   // only of the outlets' own sentences, so reels never stop for lack of AI.
   if (!process.env.REEL_NO_AI) {
-    try { written = await writeScript(story, coverages, outletDir, outlets, hasPhoto); }
+    try { written = await writeScript(story, coverages, outletDir, outlets, hasPhoto, learnings); }
     catch (e) { console.log(`AI script unavailable for this story: ${String(e.message).slice(0, 160)}`); }
   }
   if (!written) {
