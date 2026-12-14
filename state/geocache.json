@@ -54,5 +54,9 @@
  "karachi|pakistan": {
   "lat": 24.8546842,
   "lon": 67.0207055
+ },
+ "milan|italy": {
+  "lat": 45.4641943,
+  "lon": 9.1896346
  }
 }
