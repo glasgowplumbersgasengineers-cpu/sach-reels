@@ -1,5 +1,14 @@
 [
   {
+    "story_id": "2dbc5b20-3a67-4e5d-81e7-4fd97fffcf7d",
+    "title": "PM Shehbaz says fuel subsidy scheme benefited 20m people directly",
+    "reasons": [
+      "stamp \"Finance Minister Muhammad Aurangzeb\" is not in its sentence",
+      "stamp is just a date: SEPTEMBER"
+    ],
+    "at": "2026-12-15T18:19:17.633Z"
+  },
+  {
     "story_id": "64acc7aa-1cb9-4832-9007-9c1688d42604",
     "title": "NA unanimously passes resolution against anti-Pakistan slogans, flag desecration - ARYnews.tv",
     "reasons": [
@@ -67,23 +76,5 @@
       "unfinished sentence: \"PM credited the CDF and COAS for security gains\""
     ],
     "at": "2026-12-14T12:16:03.473Z"
-  },
-  {
-    "story_id": "5c8400d5-01a4-4dff-9e82-f0884612c344",
-    "title": "PM Shehbaz approves free emergency treatment at Shaikh Zayed Hospital from Jan 1",
-    "reasons": [
-      "stamp \"APPROVED\" is not in its sentence"
-    ],
-    "at": "2026-12-13T02:02:30.700Z"
-  },
-  {
-    "story_id": "b56f7d5c-4772-49ff-aefe-3eea95598b63",
-    "title": "PM Shehbaz ranks among most-watched UN speakers",
-    "reasons": [
-      "number 1 not found in any outlet's report",
-      "stamp \"1M+\" is not in its sentence",
-      "line 3: duplicate claim about view count already stated in line 1"
-    ],
-    "at": "2026-12-12T17:31:24.119Z"
   }
 ]
