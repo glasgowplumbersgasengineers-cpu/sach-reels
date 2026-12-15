@@ -62,5 +62,9 @@
  "peshawar|pakistan": {
   "lat": 34.0123846,
   "lon": 71.5787458
+ },
+ "beijing|china": {
+  "lat": 39.9057136,
+  "lon": 116.3912972
  }
 }
