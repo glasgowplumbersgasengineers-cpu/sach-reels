@@ -70,5 +70,13 @@
  "new delhi|india": {
   "lat": 28.6138954,
   "lon": 77.2090057
+ },
+ "sargodha|pakistan": {
+  "lat": 32.0836514,
+  "lon": 72.676461
+ },
+ "rawalpindi|pakistan": {
+  "lat": 33.5915446,
+  "lon": 73.053721
  }
 }
