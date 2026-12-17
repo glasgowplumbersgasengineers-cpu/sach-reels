@@ -1,5 +1,16 @@
 [
   {
+    "story_id": "a1a1882a-fcdf-450c-873d-0cd921ff4d85",
+    "title": "JUI-F moves Federal Constitutional Court against detention of 85 workers under 3MPO",
+    "reasons": [
+      "number 85 not found in any outlet's report",
+      "number 3 not found in any outlet's report",
+      "number 18 not found in any outlet's report",
+      "line 5: statement about district authority is unrelated and unclear in context of the 85 workers case; it may mislead viewers"
+    ],
+    "at": "2026-12-17T06:15:52.295Z"
+  },
+  {
     "story_id": "34c40e28-ef85-4216-b1ad-fbd15b3ec8b1",
     "title": "Six terrorists, including woman, killed in Gwadar Operation: ISPR",
     "reasons": [
@@ -15,74 +26,5 @@
       "stamp is just a date: SEPTEMBER"
     ],
     "at": "2026-12-15T18:19:17.633Z"
-  },
-  {
-    "story_id": "64acc7aa-1cb9-4832-9007-9c1688d42604",
-    "title": "NA unanimously passes resolution against anti-Pakistan slogans, flag desecration - ARYnews.tv",
-    "reasons": [
-      "stamp \"National Assembly session\" is not in its sentence"
-    ],
-    "at": "2026-12-14T15:01:31.077Z"
-  },
-  {
-    "story_id": "82f9df4f-67df-403a-b85a-9cf1abd0ce52",
-    "title": "4.4-magnitude earthquake hits Swat, nearby areas",
-    "reasons": [
-      "unfinished sentence: \"Swat tremors traced to Hindu Kush epicenter\""
-    ],
-    "at": "2026-12-14T13:46:05.061Z"
-  },
-  {
-    "story_id": "deb9a433-6542-43fb-9d82-361e2c3f0f99",
-    "title": "KPT recovers 20.5 acres of commercial land worth Rs20 billion in Karachi",
-    "reasons": [
-      "unfinished sentence: \"Karachi reclaimed 20.5 acres of commercial land\"",
-      "unfinished sentence: \"Junaid Anwar praised the operation\"",
-      "stamp \"MINISTER\" is not in its sentence",
-      "unfinished sentence: \"Operation followed a prolonged legal battle\"",
-      "unfinished sentence: \"The land is worth approximately Rs20 billion\"",
-      "unfinished sentence: \"The minister said it protects state assets\"",
-      "unfinished sentence: \"KPT worked with civil administration\""
-    ],
-    "at": "2026-12-14T13:01:44.866Z"
-  },
-  {
-    "story_id": "03d2b4f2-3589-4033-81ef-3e6f158d42d0",
-    "title": "PM pledges more assistance as security situation improves in KP",
-    "reasons": [
-      "unfinished sentence: \"12 districts under emergency rule in KP\"",
-      "unfinished sentence: \"PM Shehbaz Sharif declared a new era in KP\"",
-      "unfinished sentence: \"hanked Field Marshal Syed Asim Munir for crushing terrorists\"",
-      "unfinished sentence: \"The Federal Apex Committee met in Peshawar on Monday\"",
-      "unfinished sentence: \"PM pledged Rs160 billion for development projects in KP\"",
-      "number 160 not found in any outlet's report",
-      "unfinished sentence: \"He will chair the Apex Committee and review the situation\""
-    ],
-    "at": "2026-12-14T12:18:22.677Z"
-  },
-  {
-    "story_id": "2f1a16ca-2d5d-4ce1-b98e-4c636a4225ed",
-    "title": "Two polio vaccinators shot dead in KP's Bajaur, two days after policeman's killing",
-    "reasons": [
-      "unfinished sentence: \"olio workers killed, then their attackers shot dead same day\"",
-      "number 2 not found in any outlet's report",
-      "unfinished sentence: \"occurred in Larra Baandah area within Loyesim Police Station\"",
-      "unfinished sentence: \"han Zeb Mohmand said a CTD jawan also martyred in cross‑fire\"",
-      "unfinished sentence: \"Earlier constable died near Phatak Mela Ground in Bajaur\"",
-      "unfinished sentence: \"they killed two suspected attackers in a follow‑up operation\""
-    ],
-    "at": "2026-12-14T12:16:48.243Z"
-  },
-  {
-    "story_id": "fe3f4318-573c-4faa-a9a1-1ee04b92519b",
-    "title": "PM Shehbaz says 'positive reports' emerging on KP security after governor's rule imposition",
-    "reasons": [
-      "unfinished sentence: \"Rs60 billion poured into K‑P welfare projects\"",
-      "number 60 not found in any outlet's report",
-      "unfinished sentence: \" praised governor's rule after emergency meeting in Peshawar\"",
-      "unfinished sentence: \"The Apex Committee met in Peshawar to review KP security\"",
-      "unfinished sentence: \"PM credited the CDF and COAS for security gains\""
-    ],
-    "at": "2026-12-14T12:16:03.473Z"
   }
 ]
