@@ -1,5 +1,13 @@
 [
   {
+    "story_id": "a8e5b6de-7397-45d3-987b-941a0505912f",
+    "title": "Three terrorists killed in joint CTD, army operation in Peshawar",
+    "reasons": [
+      "number 39 not found in any outlet's report"
+    ],
+    "at": "2026-12-18T06:31:07.289Z"
+  },
+  {
     "story_id": "370e26aa-4a45-42cd-b177-cbf5d1b4bfda",
     "title": "Field Marshal Asim Munir visits Karachi Shipyard, Malir Industrial Park to Boost Industrial Growth: ISPR",
     "reasons": [
@@ -28,22 +36,5 @@
       "line 5: statement about district authority is unrelated and unclear in context of the 85 workers case; it may mislead viewers"
     ],
     "at": "2026-12-17T06:15:52.295Z"
-  },
-  {
-    "story_id": "34c40e28-ef85-4216-b1ad-fbd15b3ec8b1",
-    "title": "Six terrorists, including woman, killed in Gwadar Operation: ISPR",
-    "reasons": [
-      "number 25 not found in any outlet's report"
-    ],
-    "at": "2026-12-15T19:39:38.893Z"
-  },
-  {
-    "story_id": "2dbc5b20-3a67-4e5d-81e7-4fd97fffcf7d",
-    "title": "PM Shehbaz says fuel subsidy scheme benefited 20m people directly",
-    "reasons": [
-      "stamp \"Finance Minister Muhammad Aurangzeb\" is not in its sentence",
-      "stamp is just a date: SEPTEMBER"
-    ],
-    "at": "2026-12-15T18:19:17.633Z"
   }
 ]
