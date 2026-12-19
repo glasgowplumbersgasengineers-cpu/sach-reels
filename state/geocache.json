@@ -78,5 +78,9 @@
  "rawalpindi|pakistan": {
   "lat": 33.5915446,
   "lon": 73.053721
+ },
+ "sindh|pakistan": {
+  "lat": 25.5,
+  "lon": 69
  }
 }

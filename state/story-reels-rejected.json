@@ -1,5 +1,14 @@
 [
   {
+    "story_id": "8a8bc149-1691-4975-b941-7d0046afe4fd",
+    "title": "At Berlin summit, Pakistan reaffirms ‘full support' for Saudi sovereignty amid Houthi attacks",
+    "reasons": [
+      "number 17 not found in any outlet's report",
+      "line 4: refers to 'Miliband' without context; unclear who that is and unrelated to the discussed ministers"
+    ],
+    "at": "2026-12-19T11:30:55.703Z"
+  },
+  {
     "story_id": "08855efc-10a5-4063-87c9-7fda21ebcfa7",
     "title": "Electricity Consumers Pay Rs. 2.7 Trillion in Taxes",
     "reasons": [
@@ -41,25 +50,5 @@
       "number 100 not found in any outlet's report"
     ],
     "at": "2026-12-17T16:45:57.331Z"
-  },
-  {
-    "story_id": "79f6ca9b-f189-41db-ac82-779b52bc7673",
-    "title": "Pakistan extends airspace closure for Indian aircraft until January 23",
-    "reasons": [
-      "line 3: year stated as 2027 conflicting with headline and creating confusion",
-      "line 5: repeats information from line 4 without adding new detail"
-    ],
-    "at": "2026-12-17T09:46:03.653Z"
-  },
-  {
-    "story_id": "a1a1882a-fcdf-450c-873d-0cd921ff4d85",
-    "title": "JUI-F moves Federal Constitutional Court against detention of 85 workers under 3MPO",
-    "reasons": [
-      "number 85 not found in any outlet's report",
-      "number 3 not found in any outlet's report",
-      "number 18 not found in any outlet's report",
-      "line 5: statement about district authority is unrelated and unclear in context of the 85 workers case; it may mislead viewers"
-    ],
-    "at": "2026-12-17T06:15:52.295Z"
   }
 ]
