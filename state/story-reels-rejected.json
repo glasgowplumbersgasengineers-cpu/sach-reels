@@ -1,5 +1,13 @@
 [
   {
+    "story_id": "80af6399-5a5e-4b99-9561-f5b963e3f2b4",
+    "title": "‘No compromise on Pakistan’s sovereignty, territorial integrity’",
+    "reasons": [
+      "line 3: statement about 'A civilian and Hafiz Mushtaq embraced martyrdom in the incident' lacks context and could confuse viewers without explaining who Hafiz Mushtaq is or what the incident entailed."
+    ],
+    "at": "2026-12-20T07:01:07.621Z"
+  },
+  {
     "story_id": "8a8bc149-1691-4975-b941-7d0046afe4fd",
     "title": "At Berlin summit, Pakistan reaffirms ‘full support' for Saudi sovereignty amid Houthi attacks",
     "reasons": [
@@ -32,23 +40,5 @@
       "number 20 not found in any outlet's report"
     ],
     "at": "2026-12-18T15:15:53.701Z"
-  },
-  {
-    "story_id": "a8e5b6de-7397-45d3-987b-941a0505912f",
-    "title": "Three terrorists killed in joint CTD, army operation in Peshawar",
-    "reasons": [
-      "number 39 not found in any outlet's report"
-    ],
-    "at": "2026-12-18T06:31:07.289Z"
-  },
-  {
-    "story_id": "370e26aa-4a45-42cd-b177-cbf5d1b4bfda",
-    "title": "Field Marshal Asim Munir visits Karachi Shipyard, Malir Industrial Park to Boost Industrial Growth: ISPR",
-    "reasons": [
-      "number 2190 not found in any outlet's report",
-      "number 12 not found in any outlet's report",
-      "number 100 not found in any outlet's report"
-    ],
-    "at": "2026-12-17T16:45:57.331Z"
   }
 ]
