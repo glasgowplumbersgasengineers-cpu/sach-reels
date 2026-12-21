@@ -1,5 +1,13 @@
 [
   {
+    "story_id": "0a958cbc-0247-44e3-bc1c-6536aee17085",
+    "title": "Ministry to brief foreign diplomats on Reko Diq terror attack and future strategy",
+    "reasons": [
+      "stamp \"ISPR DG Lt Gen Ahmed Sharif Chaudhry\" is not in its sentence"
+    ],
+    "at": "2026-12-21T09:47:05.081Z"
+  },
+  {
     "story_id": "db327d47-7d22-42d3-a60f-154ede1fe320",
     "title": "Pakistan summons Indian envoy over civilian's killing near Kasur: MoFA",
     "reasons": [
@@ -24,30 +32,5 @@
       "line 4: refers to 'Miliband' without context; unclear who that is and unrelated to the discussed ministers"
     ],
     "at": "2026-12-19T11:30:55.703Z"
-  },
-  {
-    "story_id": "08855efc-10a5-4063-87c9-7fda21ebcfa7",
-    "title": "Electricity Consumers Pay Rs. 2.7 Trillion in Taxes",
-    "reasons": [
-      "number 76.26 not found in any outlet's report"
-    ],
-    "at": "2026-12-19T05:45:55.085Z"
-  },
-  {
-    "story_id": "39ea74e0-27e6-407b-946e-a344c5e5971a",
-    "title": "Annual inflation hits 8.78pc, but weekly inflation falls 0.67pc",
-    "reasons": [
-      "number 21 not found in any outlet's report",
-      "number 14 not found in any outlet's report"
-    ],
-    "at": "2026-12-19T05:15:57.425Z"
-  },
-  {
-    "story_id": "0e95bedb-6f9c-4f39-9463-79e5dbb8d3df",
-    "title": "Pakistan steps up diplomatic outreach after Reko Diq attack, secures international support: FO",
-    "reasons": [
-      "number 20 not found in any outlet's report"
-    ],
-    "at": "2026-12-18T15:15:53.701Z"
   }
 ]
