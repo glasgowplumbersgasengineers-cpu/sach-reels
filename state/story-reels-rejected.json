@@ -1,5 +1,13 @@
 [
   {
+    "story_id": "1230441a-8705-4681-b695-098b2e0cc75b",
+    "title": "Pakistan condemns Houthi attack on Jazan port, reaffirms solidarity with Saudi Arabia",
+    "reasons": [
+      "number 19 not found in any outlet's report"
+    ],
+    "at": "2026-12-22T07:31:02.006Z"
+  },
+  {
     "story_id": "04051840-3b02-43ae-8834-9c1c84e749b3",
     "title": "Diesel price cut by Rs1 per litre, petrol rate unchanged at Rs301",
     "reasons": [
@@ -43,13 +51,5 @@
       "line 2: 'FO' is undefined and the statement could be interpreted as an unverified opinion; line 1 and line 3 repeat the same information about the protest, creating redundancy and potential confusion."
     ],
     "at": "2026-12-20T13:46:23.587Z"
-  },
-  {
-    "story_id": "80af6399-5a5e-4b99-9561-f5b963e3f2b4",
-    "title": "‘No compromise on Pakistan’s sovereignty, territorial integrity’",
-    "reasons": [
-      "line 3: statement about 'A civilian and Hafiz Mushtaq embraced martyrdom in the incident' lacks context and could confuse viewers without explaining who Hafiz Mushtaq is or what the incident entailed."
-    ],
-    "at": "2026-12-20T07:01:07.621Z"
   }
 ]
