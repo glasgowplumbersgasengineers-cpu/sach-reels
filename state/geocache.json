@@ -86,5 +86,9 @@
  "moscow|russia": {
   "lat": 55.625578,
   "lon": 37.6063916
+ },
+ "jammu and kashmir|pakistan": {
+  "lat": 34.0744748,
+  "lon": 74.8356983
  }
 }
