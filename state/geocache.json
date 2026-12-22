@@ -82,5 +82,9 @@
  "sindh|pakistan": {
   "lat": 25.5,
   "lon": 69
+ },
+ "moscow|russia": {
+  "lat": 55.625578,
+  "lon": 37.6063916
  }
 }
