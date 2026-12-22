@@ -12,7 +12,7 @@ import { spawnSync } from "child_process";
 import { ROOT, OUT_DIR, STATE_DIR, CHROME, FPS } from "./config.mjs";
 import { SUPABASE, pickStory, loadOutletDirectory, buildOutlets, fetchPhoto } from "./lib/story-data.mjs";
 import { fetchPakistanTrends, fetchInstagramLearnings, formatLearningsForPrompt } from "./lib/learn-ig.mjs";
-import { writeScript, buildMaterial } from "./lib/reel-script.mjs";
+import { writeScript, fullMaterial } from "./lib/reel-script.mjs";
 import { checkRules, aiReview } from "./lib/reel-qa.mjs";
 import { extractiveScript } from "./lib/extractive-script.mjs";
 import { buildMaps } from "./lib/reel-maps.mjs";
@@ -107,7 +107,30 @@ function reject(id, title, reasons) {
 const [pkTrends, igInsights] = await Promise.all([fetchPakistanTrends(), fetchInstagramLearnings()]);
 const learnings = formatLearningsForPrompt(igInsights, pkTrends);
 if (pkTrends.length) console.log(`PK Trends (${pkTrends.length}): ${pkTrends.slice(0, 6).join(", ")}`);
-if (igInsights?.account?.followers_count) console.log(`IG @${igInsights.account.username}: ${igInsights.account.followers_count} followers, avg reel plays ${igInsights.summary?.avgReelPlays ?? 0}`);
+if (igInsights?.account?.followers_count) console.log(`IG @${igInsights.account.username}: ${igInsights.account.followers_count} followers, avg reel views ${igInsights.summary?.avgReelViews ?? "?"}, avg watch ${igInsights.summary?.avgReelWatchSec ?? "?"}s`);
+
+// Quality gate, part 1 (before spending minutes on rendering): hard rules + AI editor.
+async function scriptGate(story, written, material) {
+  let reasons = checkRules({ scenes: written.scenes, material });
+  let review = await aiReview({ story, scenes: written.scenes });
+  // The editor names problem lines: drop those and check again once.
+  if (!reasons.length && review.ran && (review.verdict === "block" || review.score < 6)) {
+    const facts = written.scenes.filter((x) => !["outlets", "headlines", "end"].includes(x.visual.type));
+    const bad = new Set(review.problems.flatMap((p) => [...String(p).matchAll(/\bline\s*(\d+)|^\s*(\d+)\s*[:.)\-]/gi)].map((m) => Number(m[1] || m[2]) - 1)));
+    if (bad.size && facts.length - bad.size >= 3) {
+      console.log(`  editor flagged lines ${[...bad].map((i) => i + 1).join(", ")}: dropping them`);
+      const drop = new Set([...bad].map((i) => facts[i]).filter(Boolean));
+      written = { ...written, scenes: written.scenes.filter((x) => !drop.has(x)) };
+      reasons = checkRules({ scenes: written.scenes, material });
+      review = await aiReview({ story, scenes: written.scenes });
+    }
+  }
+  console.log(`Quality check (${written.model}): rules ${reasons.length ? "FAILED" : "ok"}; AI editor ${review.ran ? `${review.verdict} ${review.score}/10` : "not available"}`);
+  for (const r of reasons) console.log(`  rule: ${r}`);
+  for (const p of review.problems || []) console.log(`  editor: ${p}`);
+  const ok = !reasons.length && !(review.ran && (review.verdict === "block" || review.score < 6));
+  return { ok, written, reasons: [...reasons, ...(review.problems || [])] };
+}
 
 const tried = new Set(arg("--story") ? [] : rejected.map((r) => r.story_id));
 let story, coverages, outlets, hasPhoto, written;
@@ -123,41 +146,23 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   // No photos at all (owner): photo beats become a branded grid card, cover is a grid design.
   hasPhoto = process.env.REEL_PHOTOS === "1" ? await fetchPhoto(story, coverages, path.join(PUBLIC, "photo.jpg")) : false;
   console.log(`Outlets: ${outlets.length} · photo: ${hasPhoto ? "yes" : "no"}`);
-  // AI script when free quota is left; otherwise (or if it fails its checks) a script made
-  // only of the outlets' own sentences, so reels never stop for lack of AI.
-  if (!process.env.REEL_NO_AI) {
-    try { written = await writeScript(story, coverages, outletDir, outlets, hasPhoto, learnings); }
-    catch (e) { console.log(`AI script unavailable for this story: ${String(e.message).slice(0, 160)}`); }
+  // AI script first; if there is none, or it fails the quality gate, a script made only of
+  // the outlets' own sentences. The story is given up only when both fail.
+  const material = fullMaterial(story, coverages, outletDir);
+  const writers = [
+    ...(process.env.REEL_NO_AI ? [] : [["AI script", () => writeScript(story, coverages, outletDir, outlets, hasPhoto, learnings)]]),
+    ["No-AI script", () => extractiveScript(story, coverages, outletDir, outlets, hasPhoto)],
+  ];
+  const why = [];
+  for (const [name, write] of writers) {
+    try { written = await write(); }
+    catch (e) { console.log(`${name} not possible for this story: ${String(e.message).slice(0, 160)}`); continue; }
+    const gate = await scriptGate(story, written, material);
+    if (gate.ok) { written = gate.written; break; }
+    why.push(...gate.reasons);
+    written = null;
   }
-  if (!written) {
-    try { written = extractiveScript(story, coverages, outletDir, outlets, hasPhoto); }
-    catch (e) { console.log(`No-AI script not possible for this story: ${e.message}`); }
-  }
-  // Quality gate, part 1 (before spending minutes on rendering): hard rules + AI editor.
-  if (written) {
-    const material = buildMaterial(story, coverages, outletDir);
-    let reasons = checkRules({ scenes: written.scenes, material });
-    let review = await aiReview({ story, scenes: written.scenes });
-    // The editor names problem lines: drop those and check again once.
-    if (!reasons.length && review.ran && (review.verdict === "block" || review.score < 6)) {
-      const facts = written.scenes.filter((x) => !["outlets", "headlines", "end"].includes(x.visual.type));
-      const bad = new Set(review.problems.flatMap((p) => [...String(p).matchAll(/\bline\s*(\d+)|^\s*(\d+)\s*[:.)\-]/gi)].map((m) => Number(m[1] || m[2]) - 1)));
-      if (bad.size && facts.length - bad.size >= 3) {
-        console.log(`  editor flagged lines ${[...bad].map((i) => i + 1).join(", ")}: dropping them`);
-        const drop = new Set([...bad].map((i) => facts[i]).filter(Boolean));
-        written = { ...written, scenes: written.scenes.filter((x) => !drop.has(x)) };
-        reasons = checkRules({ scenes: written.scenes, material });
-        review = await aiReview({ story, scenes: written.scenes });
-      }
-    }
-    console.log(`Quality check: rules ${reasons.length ? "FAILED" : "ok"}; AI editor ${review.ran ? `${review.verdict} ${review.score}/10` : "not available"}`);
-    for (const r of reasons) console.log(`  rule: ${r}`);
-    for (const p of review.problems || []) console.log(`  editor: ${p}`);
-    if (reasons.length || (review.ran && (review.verdict === "block" || review.score < 6))) {
-      reject(story.id, story.title, [...reasons, ...(review.problems || [])]);
-      written = null;
-    }
-  }
+  if (!written && why.length) reject(story.id, story.title, why);
 }
 if (!written) { console.log("No story right now that passes the quality rules (3+ outlets, enough clear reporting)."); process.exit(0); }
 const { scenes: drafted, captionHook, model, coverWord, coverStamp, coverSub } = written;
@@ -170,11 +175,13 @@ const { scenes: drafted, captionHook, model, coverWord, coverStamp, coverSub } =
     const h = String(o.headline || "").replace(/\s+/g, " ").trim();
     if (h.length < 25 || h.length > 120 || / - [A-Z][\w .]+$/.test(h) || rows.some((r) => similar(r.headline, h) > 0.6)) continue;
     rows.push({ outlet: o.name, headline: h, leaning: o.leaning });
-    if (rows.length === 4) break;
+    if (rows.length === 3) break;
   }
   if (rows.length >= 3) {
+    // One coverage scene per reel: real headlines side by side replace the outlet list.
     const at = drafted.findIndex((s) => s.visual.type === "outlets");
-    drafted.splice(at > -1 ? at : drafted.length - 1, 0, { say: `Now watch how ${rows.length} different outlets framed this exact same story.`, highlight: ["different", "framed"], source: "OUTLETS' OWN HEADLINES", visual: { type: "headlines", items: rows } });
+    if (at > -1) drafted.splice(at, 1);
+    drafted.splice(drafted.length - 1, 0, { say: `Now watch how ${rows.length} different outlets framed this exact same story.`, highlight: ["different", "framed"], source: "OUTLETS' OWN HEADLINES", visual: { type: "headlines", items: rows } });
   }
 }
 console.log(`Script (${model}): ${drafted.length} scenes`);
@@ -257,7 +264,7 @@ console.log(`\n✓ ${out} (${(composition.durationInFrames / FPS).toFixed(1)}s)\
 
 // Quality gate, part 2: the finished video (length, black or frozen screen, silence, photos).
 {
-  const reasons = checkRules({ scenes, material: buildMaterial(story, coverages, outletDir), images: process.env.REEL_PHOTOS === "1" ? gallery.images : undefined, file: out });
+  const reasons = checkRules({ scenes, material: fullMaterial(story, coverages, outletDir), images: process.env.REEL_PHOTOS === "1" ? gallery.images : undefined, file: out });
   if (reasons.length) {
     console.log(`Quality check on the video FAILED, not posting:\n  ${reasons.join("\n  ")}`);
     reject(story.id, story.title, reasons);

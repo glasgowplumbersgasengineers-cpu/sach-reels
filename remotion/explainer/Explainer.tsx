@@ -73,13 +73,14 @@ const pop = (frame: number, fps: number, delay = 0, damping = 16) =>
 
 const rise = (frame: number, fps: number, delay = 0) => {
   const s = pop(frame, fps, delay, 20);
-  return { opacity: s, transform: `translateY(${(1 - s) * 32}px)` };
+  // Faintly visible from the first frame: an empty screen at a scene change makes people swipe away.
+  return { opacity: 0.3 + 0.7 * s, transform: `translateY(${(1 - s) * 32}px)` };
 };
 
 // ── @makingyoulearn-style top-left synced caption: clean full sentence, key words boxed ──
 const clean = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-const Caption: React.FC<{ scene: Scene; endCard?: boolean }> = ({ scene, endCard }) => {
+const Caption: React.FC<{ scene: Scene; endCard?: boolean; hook?: boolean }> = ({ scene, endCard, hook }) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
   const words = scene.words?.length
@@ -89,6 +90,7 @@ const Caption: React.FC<{ scene: Scene; endCard?: boolean }> = ({ scene, endCard
 
   const fontSize = endCard
     ? (words.length > 14 ? 66 : 78)
+    : hook && words.length <= 12 ? 84 // the first line has to stop the scroll
     : (words.length > 22 ? 48 : words.length > 15 ? 54 : 62);
 
   return (
@@ -114,9 +116,10 @@ const Caption: React.FC<{ scene: Scene; endCard?: boolean }> = ({ scene, endCard
         const isHl = hl.has(clean(w.w));
         return (
           <span key={i} style={{
-            opacity: k,
-            transform: `translateY(${(1 - k) * 10}px)`,
-            ...(isHl ? {
+            // The whole line is readable at once (most people watch muted); spoken words light up.
+            opacity: 0.32 + 0.68 * k,
+            transform: `translateY(${(1 - k) * 6}px)`,
+            ...(isHl && shown ? {
               background: endCard ? BG : GREEN,
               color: WHITE,
               padding: endCard ? "2px 18px" : "1px 14px",
@@ -297,7 +300,20 @@ function pickGraphic(text: string, index: number): GraphicKind {
   return cycle[index % cycle.length];
 }
 
-const TopicGraphic: React.FC<{ kind: GraphicKind }> = ({ kind }) => {
+// The line must move the way the story does: a rising chart behind a price cut is misleading.
+// Unclear or mixed direction = a flat line.
+const trendOf = (say: string): "up" | "down" | "flat" => {
+  const up = /\b(?:ris(?:e|es|ing)|rose|hik\w*|increas\w*|surg\w*|jump\w*|climb\w*|gain\w*|grow\w*|grew|soar\w*|higher|up)\b/i.test(say);
+  const down = /\b(?:cuts?|cutting|fall\w*|fell|drop\w*|decreas\w*|declin\w*|lower\w*|slash\w*|reduc\w*|plung\w*|down|slid\w*|eas(?:es|ed))\b/i.test(say);
+  return up === down ? "flat" : up ? "up" : "down";
+};
+const CHART = {
+  up: { line: "M40,230 L125,195 L205,212 L295,132 L385,148 L475,68", y: 68 },
+  down: { line: "M40,68 L125,103 L205,86 L295,166 L385,150 L475,230", y: 230 },
+  flat: { line: "M40,150 L475,150", y: 150 },
+};
+
+const TopicGraphic: React.FC<{ kind: GraphicKind; say?: string }> = ({ kind, say = "" }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = pop(frame, fps, 2, 18);
@@ -381,6 +397,7 @@ const TopicGraphic: React.FC<{ kind: GraphicKind }> = ({ kind }) => {
   }
 
   if (kind === "chart") {
+    const chart = CHART[trendOf(say)];
     const draw = interpolate(frame, [4, 34], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
     return (
       <svg width={520} height={300} viewBox="0 0 520 300" style={{ opacity: s }}>
@@ -393,12 +410,12 @@ const TopicGraphic: React.FC<{ kind: GraphicKind }> = ({ kind }) => {
         {[60, 120, 180, 240].map((y, i) => (
           <line key={i} x1={30} y1={y} x2={490} y2={y} stroke={LINE} strokeWidth={1.5} strokeDasharray="6 8" />
         ))}
-        <path d="M40,230 L125,195 L205,212 L295,132 L385,148 L475,68 L475,260 L40,260 Z" fill="url(#chartFill)" opacity={draw} />
-        <path d="M40,230 L125,195 L205,212 L295,132 L385,148 L475,68" fill="none" stroke={MINT} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
+        <path d={`${chart.line} L475,260 L40,260 Z`} fill="url(#chartFill)" opacity={draw} />
+        <path d={chart.line} fill="none" stroke={MINT} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />
         {draw > 0.9 && (
           <>
-            <circle cx={475} cy={68} r={18} fill={MINT} opacity={0.3} />
-            <circle cx={475} cy={68} r={9} fill={WHITE} stroke={GREEN} strokeWidth={4} />
+            <circle cx={475} cy={chart.y} r={18} fill={MINT} opacity={0.3} />
+            <circle cx={475} cy={chart.y} r={9} fill={WHITE} stroke={GREEN} strokeWidth={4} />
           </>
         )}
       </svg>
@@ -474,7 +491,7 @@ const StampVisual: React.FC<{ v: Visual; say: string; index: number }> = ({ v, s
           ● {GRAPHIC_LABEL[kind]}
         </div>
         <div style={{ transform: "scale(1.08)" }}>
-          <TopicGraphic kind={kind} />
+          <TopicGraphic kind={kind} say={say} />
         </div>
         <div style={{
           marginTop: 20,
@@ -809,7 +826,7 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
     <AbsoluteFill style={{ background: useContext(MontageOn) ? "transparent" : BG }}>
       {body}
       <Header index={index} count={props.scenes.length} dateLabel={props.dateLabel} />
-      <Caption scene={scene} />
+      <Caption scene={scene} hook={index === 0} />
       <SourceLine text={scene.source} />
     </AbsoluteFill>
   );
