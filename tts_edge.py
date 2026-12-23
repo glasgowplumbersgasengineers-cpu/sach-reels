@@ -30,7 +30,7 @@ PRONUNCIATION_MAP = [
     (r"\bPEMRA\b", "Pemra"),
     (r"\bCPEC\b", "Seepeck"),
     (r"\bSBP\b", "State Bank of Pakistan"),
-    (r"\bSarfraz\b", "Sarfaraz"),
+    (r"\bRawalpindi\b", "Rawal Pindi"),
     (r"\bPML-?N\b", "PMLN"),
     (r"\bSACHHH\b|\bSACH\b", "such"),
     (r"sachhh\.com(?:/app)?", "such dot com"),
