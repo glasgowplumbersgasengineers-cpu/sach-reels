@@ -1,5 +1,14 @@
 [
   {
+    "story_id": "3f7104c0-251f-453b-9761-7b377b1cfda8",
+    "title": "Pakistan proposes direct Karachi-Malé shipping link, targets $200 million trade",
+    "reasons": [
+      "repeats itself: \"Pakistan proposed a direct shipping route between Karachi an\" restates scene 1",
+      "line 2: duplicate of line 1"
+    ],
+    "at": "2026-12-23T03:07:43.764Z"
+  },
+  {
     "story_id": "99d6b57d-069b-49a9-8339-67427a0ee872",
     "title": "PPP, JUI agree on constitutional mechanism for creation of new provinces",
     "reasons": [
