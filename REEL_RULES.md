@@ -33,6 +33,10 @@ sentences) is tried. The story is only rejected when both fail.
 7. No amount cut off ("an increase of Rs1.").
 8. A quote card must be word-for-word in a source.
 9. A stamp must be a name that appears in its own sentence, never a date.
+   Never one empty word ("SUBSEQUENT"). A date never becomes a number card.
+9b. A side's position ("internationally recognized", "illegal actions") must name who holds it.
+    A line the fact check refused once stays refused unless it names who said it.
+9c. "Just" (just signed) only when a report uses it.
 
 Chart graphics follow the story: up, down, or flat when unclear. A price cut never shows
 a rising line.
