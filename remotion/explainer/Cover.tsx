@@ -256,7 +256,7 @@ export const Cover: React.FC<CoverProps> = ({
         fontFamily: MONO, fontWeight: 700, fontSize: 21, letterSpacing: 4,
         color: "rgba(255,255,255,0.84)",
       }}>
-        <span>@SACHHH.NEWS</span>
+        <span>@SACHHH.PK</span>
         <span style={{ opacity: 0.45 }}>·</span>
         <span>NO OPINIONS. JUST THE NEWS.</span>
       </div>

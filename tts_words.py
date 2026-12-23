@@ -18,8 +18,9 @@ import edge_tts
 
 from tts_edge import normalize_speech, get_duration, build_foley
 
-VOICE = "en-US-AndrewMultilingualNeural"
-RATE = "+8%"
+# Says Pakistani names correctly inside English; the ur-PK voices skip words in English text.
+VOICE = "en-IN-PrabhatNeural"
+RATE = "+14%"
 
 
 def word_counts(text):

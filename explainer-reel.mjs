@@ -3,6 +3,7 @@
 //   node explainer-reel.mjs --story <id>       render a specific story
 //   node explainer-reel.mjs --go               render and post to Instagram
 //   node explainer-reel.mjs --post out/x.json  post an already-rendered reel
+//   node explainer-reel.mjs --story <id> --script scripts-by-hand/x.json   use a hand-written script
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import fs from "fs";
@@ -28,7 +29,7 @@ const GEOCACHE = path.join(STATE_DIR, "geocache.json");
 const CREDS = "D:/master-credentials.json";
 const MUSIC_DIR = fs.existsSync("D:/1ps-motion-studio/music/pixabay") ? "D:/1ps-motion-studio/music/pixabay" : path.join(ROOT, "assets", "music");
 const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617623.mp3", "ambient-soft-495878.mp3", "corporate-technology-602443.mp3"];
-const VOICE = "en-US-AndrewMultilingualNeural";
+const VOICE = "en-IN-PrabhatNeural"; // speed is set in tts_words.py
 const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null; };
 
 // Reels alternate between two Instagram accounts while we test a fresh one. The server decides
@@ -46,15 +47,20 @@ async function nextAccount() {
 async function publish(out, caption, storyId, cover, account) {
   const admin = process.env.SACH_ADMIN_SECRET || JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
   console.log(`Uploading + posting (${Math.round(fs.statSync(out).size / 1024)} KB)...`);
-  const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-sach-admin": admin },
-    body: JSON.stringify({
-      video_base64: fs.readFileSync(out).toString("base64"), caption, story_id: storyId, account,
-      ...(cover && fs.existsSync(cover) ? { cover_base64: fs.readFileSync(cover).toString("base64") } : {}),
-    }),
+  // The video goes straight to storage: sending it through the function ran it out of memory at 11 MB.
+  const call = async (body) => {
+    const r = await fetch(`${SUPABASE}/functions/v1/post-reel`, { method: "POST", headers: { "Content-Type": "application/json", "x-sach-admin": admin }, body: JSON.stringify(body) });
+    const text = await r.text();
+    try { return JSON.parse(text); } catch { return { error: `${r.status} ${text.slice(0, 200)}` }; }
+  };
+  const up = await call({ upload: true });
+  if (!up.url) throw new Error(`no upload link: ${JSON.stringify(up)}`);
+  const put = await fetch(up.url, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: fs.readFileSync(out) });
+  if (!put.ok) throw new Error(`upload failed: ${put.status}`);
+  const result = await call({
+    caption, temp_video: up.path, story_id: storyId, account, check_only: process.argv.includes("--check") || undefined,
+    ...(cover && fs.existsSync(cover) ? { cover_base64: fs.readFileSync(cover).toString("base64") } : {}),
   });
-  const result = await res.json();
   console.log(JSON.stringify(result));
   if (!result.success) process.exit(1);
   let posted = [];
@@ -62,6 +68,9 @@ async function publish(out, caption, storyId, cover, account) {
   posted.unshift({ story_id: storyId, ig_media_id: result.ig_media_id, permalink: result.permalink, posted_at: new Date().toISOString() });
   fs.writeFileSync(POSTED, JSON.stringify(posted.slice(0, 200), null, 2));
 }
+
+// On every reel. Never say "no human involved": some posts are checked by a person.
+const DISCLAIMER = "ℹ️ Made by AI from public news reports. Bias ratings are our AI's opinion and can be wrong. We are not linked to any outlet, party or government, and no offence is meant. Spot a mistake? Message us and we will fix it.";
 
 function buildCaption(story, scenes, outlets, hook) {
   const same = (a, b) => a.toLowerCase().replace(/[^a-z0-9]/g, "") === b.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -74,6 +83,7 @@ function buildCaption(story, scenes, outlets, hook) {
     `🔗 Every outlet's version: sachhh.com/story/${story.slug || story.id}`,
     `✅ Check any WhatsApp forward free: sachhh.com/app`,
     "Follow for every side of Pakistan's news. Share it with someone who only sees one side.",
+    DISCLAIMER,
     `${buildHashtags(story.title || "", story.topic || "")} #Reels`,
   ].join("\n\n");
 }
@@ -101,7 +111,8 @@ function addVoice(scenes) {
 const postFile = arg("--post");
 if (postFile) {
   const meta = JSON.parse(fs.readFileSync(postFile, "utf8"));
-  await publish(meta.out, meta.caption, meta.story_id, meta.cover);
+  if (!meta.account) throw new Error("no account in the reel file: refusing to guess where to post");
+  await publish(meta.out, meta.caption, meta.story_id, meta.cover, meta.account);
   process.exit(0);
 }
 
@@ -158,14 +169,16 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   // No photos at all (owner): photo beats become a branded grid card, cover is a grid design.
   hasPhoto = process.env.REEL_PHOTOS === "1" ? await fetchPhoto(story, coverages, path.join(PUBLIC, "photo.jpg")) : false;
   console.log(`Outlets: ${outlets.length} · photo: ${hasPhoto ? "yes" : "no"}`);
-  // AI script first; if there is none, or it fails the quality gate, a script made only of
-  // the outlets' own sentences. The story is given up only when both fail.
+  // No AI left today means no reel in this slot. The script made only of the outlets' own
+  // sentences reads badly on screen, so it is off unless REEL_ALLOW_NO_AI=1.
   const material = fullMaterial(story, coverages, outletDir);
   const writers = [
     ...(process.env.REEL_NO_AI ? [] : [["AI script", () => writeScript(story, coverages, outletDir, outlets, hasPhoto, learnings)]]),
-    ["No-AI script", () => extractiveScript(story, coverages, outletDir, outlets, hasPhoto)],
+    ...(process.env.REEL_ALLOW_NO_AI !== "1" ? [] : [["No-AI script", () => extractiveScript(story, coverages, outletDir, outlets, hasPhoto)]]),
   ];
   const why = [];
+  const byHand = arg("--script") ? JSON.parse(fs.readFileSync(arg("--script"), "utf8")) : null;
+  if (byHand) { written = { ...byHand, model: "by hand", captionHook: byHand.scenes[0].say }; for (const x of checkRules({ scenes: byHand.scenes, material })) console.log(`  check by eye: ${x}`); break; }
   for (const [name, write] of writers) {
     try { written = await write(); }
     catch (e) { console.log(`${name} not possible for this story: ${String(e.message).slice(0, 160)}`); continue; }
@@ -189,7 +202,7 @@ const { scenes: drafted, captionHook, model, coverWord, coverStamp, coverSub } =
     rows.push({ outlet: o.name, headline: h, leaning: o.leaning });
     if (rows.length === 3) break;
   }
-  if (rows.length >= 3) {
+  if (rows.length >= 3 && !written.caption) {
     // One coverage scene per reel: real headlines side by side replace the outlet list.
     const at = drafted.findIndex((s) => s.visual.type === "outlets");
     if (at > -1) drafted.splice(at, 1);
@@ -229,9 +242,9 @@ const props = {
   scenes, outlets, totalOutlets: outlets.length, music,
   photo: hasPhoto ? "photo.jpg" : null,
   mapsFile: Object.keys(maps).length ? "maps.json" : null,
-  dateLabel: new Date(story.published_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }),
+  dateLabel: new Date(written.date || story.published_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }),
 };
-const caption = buildCaption(story, scenes, outlets, captionHook) + (gallery.credits.length ? `
+const caption = written.caption || buildCaption(story, scenes, outlets, captionHook) + (gallery.credits.length ? `
 
 📷 Photos: news outlets' coverage; CC images by ${gallery.credits.slice(0, 4).join(", ")}${gallery.credits.length > 4 ? " and others" : ""}.` : "");
 const slug = (story.slug || story.id).slice(0, 60);
@@ -270,11 +283,24 @@ try {
   await renderStill({ composition: coverComp, serveUrl, output: cover, inputProps: coverProps, imageFormat: "jpeg", jpegQuality: 90, browserExecutable, chromiumOptions: GL });
   console.log(`Cover: ${cover}`);
 } catch (e) { console.log(`cover render failed, Instagram will pick a frame: ${e.message}`); }
+// The cover: a satellite frame of this reel with the fact-checked opening line, safe in the grid crop.
+{
+  const { mapCover, splitLines } = await import("./lib/reel-cover.mjs");
+  const m = scenes.findIndex((s) => s.visual.type === "map");
+  const at = m < 0 ? null : (scenes.slice(0, m).reduce((n, s) => n + s.frames, 0) + scenes[m].frames * 0.7) / FPS;
+  let made = false;
+  for (const lines of written.cover ? [written.cover] : [3, 2, 4].map((n) => splitLines(captionHook, n))) {
+    try { await mapCover({ video: out, at, lines, handle: target.handle, out: cover }); made = true; break; }
+    catch (e) { console.log(`  cover with ${lines.length} lines: ${e.message}`); }
+  }
+  if (!made) { console.log("No cover fits the grid, not posting."); process.exit(1); }
+  console.log("Cover: satellite, grid-safe");
+}
 // Instagram plays reels around -14 LUFS; bring the mix up to that without clipping.
 const tmp = out.replace(/\.mp4$/, ".loud.mp4");
 const ln = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", tmp], { encoding: "utf8" });
 if (ln.status === 0) fs.renameSync(tmp, out); else console.log(`loudness pass skipped: ${(ln.stderr || "").slice(-200)}`);
-fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ story_id: story.id, caption, out, cover, scenes: scenes.map(({ say, visual }) => ({ say, type: visual.type })), rendered: new Date().toISOString() }, null, 2));
+fs.writeFileSync(out.replace(/\.mp4$/, ".json"), JSON.stringify({ story_id: story.id, caption, out, cover, account: target.account, scenes: scenes.map(({ say, visual }) => ({ say, type: visual.type })), rendered: new Date().toISOString() }, null, 2));
 console.log(`\n✓ ${out} (${(composition.durationInFrames / FPS).toFixed(1)}s)\n\nCaption:\n${caption}\n`);
 
 // Quality gate, part 2: the finished video (length, black or frozen screen, silence, photos).

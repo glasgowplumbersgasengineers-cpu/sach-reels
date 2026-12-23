@@ -261,7 +261,7 @@ const StatVisual: React.FC<{ v: Visual }> = ({ v }) => {
   const approx = String(v.approx || "");
   const shown = /more than|over|at least/.test(approx) ? `${count}+` : /nearly|about|around/.test(approx) ? `~${count}` : approx === "up to" ? `≤${count}` : count;
   const s = pop(frame, fps, 2);
-  const numSize = shown.length > 12 ? 108 : shown.length > 9 ? 136 : shown.length > 6 ? 176 : 230;
+  const numSize = shown.length > 12 ? 108 : shown.length > 9 ? 136 : shown.length > 6 ? (/[a-z]/i.test(shown) ? 150 : 176) : 230;
   return (
     <AbsoluteFill>
       <Glow />
@@ -275,7 +275,7 @@ const StatVisual: React.FC<{ v: Visual }> = ({ v }) => {
         padding: "48px 52px",
         boxShadow: "0 30px 70px rgba(0,0,0,0.55)",
       }}>
-        <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: numSize, color: WHITE, letterSpacing: -6, lineHeight: 0.98 }}>{shown}</div>
+        <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: numSize, color: WHITE, letterSpacing: -6, lineHeight: 0.98, whiteSpace: "nowrap" }}>{shown}</div>
         <div style={{ height: 4, width: 140 * s, background: MINT, margin: "30px 0 24px", borderRadius: 2 }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 20 }}>
           <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, letterSpacing: 4, color: MINT, lineHeight: 1.25 }}>{v.label}</div>
@@ -794,6 +794,7 @@ const EndScene: React.FC<{ scene: Scene; handle?: string }> = ({ scene, handle =
           <div>
             <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: 48, color: WHITE, letterSpacing: -1 }}>@{handle}</div>
             <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3, color: "rgba(255,255,255,0.85)", marginTop: 4 }}>FOLLOW FOR THE NEXT STORY · SACHHH.COM</div>
+            <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3, color: "rgba(255,255,255,0.85)", marginTop: 6 }}>MADE BY AI · RATINGS ARE OUR OPINION</div>
           </div>
         </div>
       </div>
