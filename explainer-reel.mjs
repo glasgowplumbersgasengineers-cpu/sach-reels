@@ -282,7 +282,7 @@ const cover = out.replace(/\.mp4$/, ".cover.jpg");
   const at = m < 0 ? null : (scenes.slice(0, m).reduce((n, s) => n + s.frames, 0) + scenes[m].frames * 0.7) / FPS;
   let made = false;
   for (const lines of written.cover ? [written.cover] : [3, 2, 4].map((n) => splitLines(captionHook, n))) {
-    try { await mapCover({ video: out, at, image: path.join(PUBLIC, background), lines, handle: target.handle, out: cover }); made = true; break; }
+    try { await mapCover({ video: out, at: mapped.some((s) => s.visual.type === "map" && s.visual.toPlace) ? null : at, image: path.join(PUBLIC, background), lines, handle: target.handle, out: cover }); made = true; break; }
     catch (e) { console.log(`  cover with ${lines.length} lines: ${e.message}`); }
   }
   if (!made) { console.log("No cover fits the grid, not posting."); process.exit(1); }
