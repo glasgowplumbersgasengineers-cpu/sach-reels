@@ -5,7 +5,7 @@
 //   node explainer-reel.mjs --post out/x.json  post an already-rendered reel
 //   node explainer-reel.mjs --story <id> --script scripts-by-hand/x.json   use a hand-written script
 import { bundle } from "@remotion/bundler";
-import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
+import { renderMedia, selectComposition } from "@remotion/renderer";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -67,6 +67,12 @@ async function publish(out, caption, storyId, cover, account) {
   try { posted = JSON.parse(fs.readFileSync(POSTED, "utf8")); } catch { /* first */ }
   posted.unshift({ story_id: storyId, ig_media_id: result.ig_media_id, permalink: result.permalink, posted_at: new Date().toISOString() });
   fs.writeFileSync(POSTED, JSON.stringify(posted.slice(0, 200), null, 2));
+  // Instagram now holds the reel, so no copy is kept here. A failed post never gets this far.
+  if (result.permalink) {
+    for (const f of [out, cover, out.replace(/\.mp4$/, ".json")]) if (f) fs.rmSync(f, { force: true });
+    if (fs.existsSync(PUBLIC)) for (const f of fs.readdirSync(PUBLIC)) fs.rmSync(path.join(PUBLIC, f), { force: true, recursive: true });
+    console.log("Posted: local video, cover and working files deleted");
+  }
 }
 
 // On every reel. Never say "no human involved": some posts are checked by a person.
@@ -192,7 +198,7 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   if (!written && why.length) reject(story.id, story.title, why);
 }
 if (!written) { console.log("No story right now that passes the quality rules (3+ outlets, enough clear reporting)."); process.exit(0); }
-const { scenes: drafted, captionHook, model, coverWord, coverStamp, coverSub } = written;
+const { scenes: drafted, captionHook, model } = written;
 // "Same story, their headlines": each outlet's own headline, when they differ.
 {
   const words = (t) => new Set(String(t).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((w) => w.length > 3));
@@ -218,6 +224,13 @@ const mapped = await buildMaps(drafted, GEOCACHE, PUBLIC);
 const maps = {};
 mapped.forEach((s, i) => { if (s.visual.type === "map") { maps[i] = s.visual.shapes; delete s.visual.shapes; } });
 if (Object.keys(maps).length) fs.writeFileSync(path.join(PUBLIC, "maps.json"), JSON.stringify(maps));
+// Every scene sits on satellite ground. A script without a map still gets Pakistan behind it.
+let background = mapped.find((s) => s.visual.sat)?.visual.sat || null;
+if (!background) {
+  const [b] = await buildMaps([{ visual: { type: "map", place: "Multan", lat: 30.2, lon: 71.45, country: "Pakistan", zoom: "country" } }], GEOCACHE, path.join(PUBLIC));
+  background = b.visual.sat || null;
+}
+if (!background) throw new Error("no satellite background could be made");
 
 console.log("Generating narration...");
 const scenes = addVoice(mapped);
@@ -239,7 +252,7 @@ console.log(`Photos: ${gallery.images.length}`);
 const target = await nextAccount();
 console.log(`Account: @${target.handle}`);
 const props = {
-  handle: target.handle,
+  handle: target.handle, background,
   images: gallery.images.length >= 4 ? gallery.images : undefined,
   scenes, outlets, totalOutlets: outlets.length, music,
   photo: hasPhoto ? "photo.jpg" : null,
@@ -257,34 +270,11 @@ const serveUrl = await bundle({ entryPoint: ENTRY, publicDir: PUBLIC });
 const browserExecutable = fs.existsSync(CHROME) ? CHROME : undefined;
 const composition = await selectComposition({ serveUrl, id: "Explainer", inputProps: props, browserExecutable, chromiumOptions: GL });
 await renderMedia({
-  composition, serveUrl, codec: "h264", outputLocation: out, inputProps: props,
+  composition, serveUrl, codec: "h264", crf: 24, outputLocation: out, inputProps: props,
   browserExecutable, chromiumOptions: GL, concurrency: Math.min(4, os.cpus().length),
   onProgress: ({ progress }) => process.stdout.write(`\r  rendering ${Math.round(progress * 100)}%   `),
 });
-// Branded grid cover (Instagram otherwise picks a frame, often the plain green end card).
 const cover = out.replace(/\.mp4$/, ".cover.jpg");
-try {
-  // Derive punchy MYL-style cover stamp/sub fallbacks if no-AI mode ran.
-  const firstStat = scenes.find((s) => s.visual.type === "stat");
-  const fallbackStamp = firstStat
-    ? `${firstStat.visual.value} ${String(firstStat.visual.label || "").split(" ")[0]}`.trim().slice(0, 20)
-    : `${outlets.length} OUTLETS`;
-  const coverProps = {
-    headline: String(story.title).replace(/\s+/g, " ").trim().slice(0, 120),
-    topic: story.topic || "Pakistan",
-    dateLabel: props.dateLabel,
-    photo: props.photo,
-    outlets: outlets.length,
-    names: outlets.map((o) => o.name),
-    leanings: outlets.map((o) => o.leaning || "independent"),
-    coverWord: coverWord || "",
-    coverStamp: coverStamp || fallbackStamp,
-    coverSub: coverSub || captionHook || String(story.title).replace(/\s+/g, " ").trim().slice(0, 68),
-  };
-  const coverComp = await selectComposition({ serveUrl, id: "Cover", inputProps: coverProps, browserExecutable, chromiumOptions: GL });
-  await renderStill({ composition: coverComp, serveUrl, output: cover, inputProps: coverProps, imageFormat: "jpeg", jpegQuality: 90, browserExecutable, chromiumOptions: GL });
-  console.log(`Cover: ${cover}`);
-} catch (e) { console.log(`cover render failed, Instagram will pick a frame: ${e.message}`); }
 // The cover: a satellite frame of this reel with the fact-checked opening line, safe in the grid crop.
 {
   const { mapCover, splitLines } = await import("./lib/reel-cover.mjs");
@@ -292,7 +282,7 @@ try {
   const at = m < 0 ? null : (scenes.slice(0, m).reduce((n, s) => n + s.frames, 0) + scenes[m].frames * 0.7) / FPS;
   let made = false;
   for (const lines of written.cover ? [written.cover] : [3, 2, 4].map((n) => splitLines(captionHook, n))) {
-    try { await mapCover({ video: out, at, lines, handle: target.handle, out: cover }); made = true; break; }
+    try { await mapCover({ video: out, at, image: path.join(PUBLIC, background), lines, handle: target.handle, out: cover }); made = true; break; }
     catch (e) { console.log(`  cover with ${lines.length} lines: ${e.message}`); }
   }
   if (!made) { console.log("No cover fits the grid, not posting."); process.exit(1); }
