@@ -20,7 +20,7 @@ from tts_edge import normalize_speech, get_duration, build_foley
 
 # Says Pakistani names correctly inside English; the ur-PK voices skip words in English text.
 VOICE = "en-IN-PrabhatNeural"
-RATE = "+14%"
+RATE = os.environ.get("REEL_VOICE_RATE", "+22%")
 
 
 def word_counts(text):
@@ -141,9 +141,9 @@ async def one_take(scenes, out_dir, voice):
     result = {}
     for j, sc in enumerate(scenes):
         first, last = groups[j][0], groups[j][-1]
-        # Cut in the middle of the pause between sentences.
-        a = 0.0 if j == 0 else (bounds[first - 1][1] + bounds[first][0]) / 2
-        b = dur if j == len(scenes) - 1 else (bounds[last][1] + bounds[last + 1][0]) / 2
+        # Cut in the pause between sentences; this voice pauses long, so keep only a short breath.
+        a = 0.0 if j == 0 else max((bounds[first - 1][1] + bounds[first][0]) / 2, bounds[first][0] - 0.12)
+        b = dur if j == len(scenes) - 1 else min((bounds[last][1] + bounds[last + 1][0]) / 2, bounds[last][1] + 0.22)
         name = f"vo_{sc['key']}.mp3"
         cut(full_path, a, b, os.path.join(out_dir, name))
         local = [(bounds[i][0] - a, bounds[i][1] - a, pos[i]) for i in groups[j]]

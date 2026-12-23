@@ -172,11 +172,13 @@ for (let attempt = 0; attempt < (arg("--story") ? 1 : 3) && !written; attempt++)
   // No AI left today means no reel in this slot. The script made only of the outlets' own
   // sentences reads badly on screen, so it is off unless REEL_ALLOW_NO_AI=1.
   const material = fullMaterial(story, coverages, outletDir);
+  const why = [];
+  const notes = () => `\n\nYOUR LAST SCRIPT FOR THIS STORY WAS REFUSED. Write a new one that fixes this:\n- ${why.join("\n- ")}`;
   const writers = [
-    ...(process.env.REEL_NO_AI ? [] : [["AI script", () => writeScript(story, coverages, outletDir, outlets, hasPhoto, learnings)]]),
+    ...(process.env.REEL_NO_AI ? [] : [["AI script", () => writeScript(story, coverages, outletDir, outlets, hasPhoto, learnings)],
+      ["AI script, second try", () => { if (!why.length) throw new Error("no notes to fix"); return writeScript(story, coverages, outletDir, outlets, hasPhoto, learnings + notes()); }]]),
     ...(process.env.REEL_ALLOW_NO_AI !== "1" ? [] : [["No-AI script", () => extractiveScript(story, coverages, outletDir, outlets, hasPhoto)]]),
   ];
-  const why = [];
   const byHand = arg("--script") ? JSON.parse(fs.readFileSync(arg("--script"), "utf8")) : null;
   if (byHand) { written = { ...byHand, model: "by hand", captionHook: byHand.scenes[0].say }; for (const x of checkRules({ scenes: byHand.scenes, material })) console.log(`  check by eye: ${x}`); break; }
   for (const [name, write] of writers) {
