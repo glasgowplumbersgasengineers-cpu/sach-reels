@@ -353,7 +353,7 @@ const EndVisual: React.FC<{ scene: Scene; handle: string }> = ({ scene, handle }
       return (<>
         <div style={{ ...card(GOLD), ...rise(frame, fps, 3), height: half, padding: "44px 56px", transform: `scale(${beat})` }}><Big text={asks ? "Answer in the comments" : "Share this with a friend"} width={W - 112} height={half - 88} color={NAVY} max={190} /></div>
         <div style={{ ...card(CREAM), ...rise(frame, fps, 8), height: half, padding: "44px 56px" }}><Big text={`Follow @${handle}`} width={W - 112} height={half - 88} color={NAVY} max={190} /></div>
-        <div style={{ ...card("rgba(11,27,56,0.85)"), ...band, ...rise(frame, fps, 12), height: bh, color: WHITE, fontSize: 38 }}>sachhh.com · Made by AI · Ratings are our opinion</div>
+        <div style={{ ...card("rgba(11,27,56,0.85)"), ...band, ...rise(frame, fps, 12), height: bh, color: WHITE, fontSize: 38 }}>sachhh.com · Ratings are our opinion</div>
       </>);
     }}</Panel>
   );

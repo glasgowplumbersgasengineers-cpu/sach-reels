@@ -32,16 +32,15 @@ const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617
 const VOICE = "en-US-AndrewMultilingualNeural"; // speed is set in tts_words.py
 const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null; };
 
-// Reels alternate between two Instagram accounts while we test a fresh one. The server decides
-// whose turn it is, so the handle on the end card matches the account it is posted to.
+// Reels go to @sachhh.pk only; the old account is resting. The server confirms it, so the handle on the end card matches the account it is posted to.
 async function nextAccount() {
   try {
     const admin = process.env.SACH_ADMIN_SECRET || JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
     const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, { method: "POST", headers: { "Content-Type": "application/json", "x-sach-admin": admin }, body: JSON.stringify({ next_account: true }), signal: AbortSignal.timeout(20000) });
     const r = await res.json();
     if (r.account && r.handle) return r;
-  } catch { /* use the main account */ }
-  return { account: "main", handle: "sachhh.news" };
+  } catch { /* fall through: never the old account */ }
+  return { account: "pk", handle: "sachhh.pk" };
 }
 
 async function publish(out, caption, storyId, cover, account) {
@@ -75,7 +74,7 @@ async function publish(out, caption, storyId, cover, account) {
   }
 }
 
-// On every reel. Never say "no human involved": some posts are checked by a person.
+// In the description only, never inside the reel (owner, 23 Dec 2026). Never say "no human involved": some posts are checked by a person.
 const DISCLAIMER = "ℹ️ Made by AI from public news reports. Bias ratings are our AI's opinion and can be wrong. We are not linked to any outlet, party or government, and no offence is meant. Spot a mistake? Message us and we will fix it.";
 
 function buildCaption(story, scenes, outlets, hook) {
@@ -90,7 +89,7 @@ function buildCaption(story, scenes, outlets, hook) {
     `✅ Check any WhatsApp forward free: sachhh.com/app`,
     "Follow for every side of Pakistan's news. Share it with someone who only sees one side.",
     DISCLAIMER,
-    `${buildHashtags(story.title || "", story.topic || "")} #Reels`,
+    buildHashtags(`${story.title || ""} ${hook}`, story.topic || ""),
   ].join("\n\n");
 }
 
