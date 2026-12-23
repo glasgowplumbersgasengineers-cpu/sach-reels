@@ -92,7 +92,7 @@ export const sources: NewsSource[] = [
     ownershipNote: "Jang Group (same ownership as Geo and Jang). English-language daily. Sachhh rates its editorial line as broadly supportive of the PML-N-led government.",
   },
   {
-    id: "bol",
+    id: "bolnews",
     name: "BOL News",
     nameUrdu: "بول نیوز",
     bias: "establishment",
@@ -102,9 +102,9 @@ export const sources: NewsSource[] = [
     type: "tv",
     logo: "tv",
     color: "#c0392b",
-    ownership: "BOL Media Group (Shoaib Ahmed Shaikh / Axact)",
+    ownership: "AsiaPak Investments (since 2023)",
     affiliations: ["BOL Network"],
-    ownershipNote: "BOL Media Group, founded by Shoaib Ahmed Shaikh, who also founded Axact, a company that has faced legal proceedings in Pakistan and abroad. Sachhh rates BOL's current editorial line as pro-establishment.",
+    ownershipNote: "Bought by the investment firm AsiaPak Investments in 2023, as reported by Dawn. It was founded by Shoaib Ahmed Shaikh, who also founded Axact, a company that has faced legal proceedings in Pakistan and abroad. Sachhh rates BOL's current editorial line as pro-establishment.",
   },
   {
     id: "samaa",
@@ -199,6 +199,30 @@ export const sources: NewsSource[] = [
     language: ["English"], type: "online", logo: "globe", color: "#1d4ed8",
     ownership: "Independent digital outlet",
     ownershipNote: "Digital outlet focused on human rights, governance and social issues. Sachhh rates it as independent.",
+  },
+  {
+    id: "nation", name: "The Nation", bias: "government", credibility: 0, factuality: 0,
+    language: ["English"], type: "newspaper", logo: "newspaper", color: "#0b3d63",
+    ownership: "Nawa-i-Waqt Group (Nizami family)",
+    ownershipNote: "English daily of the Nawa-i-Waqt Group. Media Bias/Fact Check describes its editorials as right-leaning and favourable to the government. Sachhh rates its editorial line as broadly supportive of the government.",
+  },
+  {
+    id: "twentyfournews", name: "24 News HD", bias: "government", credibility: 0, factuality: 0,
+    language: ["English", "Urdu"], type: "tv", logo: "tv", color: "#b91c1c",
+    ownership: "City News Network (Mohsin Naqvi)",
+    ownershipNote: "Part of the media group founded by Mohsin Naqvi, who has served as federal interior minister since March 2024. Sachhh's pro-government rating is based on this ownership, not on a study of its coverage.",
+  },
+  {
+    id: "paktoday", name: "Pakistan Today", bias: "independent", credibility: 0, factuality: 0,
+    language: ["English"], type: "newspaper", logo: "newspaper", color: "#1f6f54",
+    ownership: "Nawa Media Corporation",
+    ownershipNote: "English daily launched in 2010 by the late editor Arif Nizami. Outside views differ: some describe it as liberal and moderate, while Media Bias/Fact Check rates it right of centre. Sachhh rates it as broadly independent.",
+  },
+  {
+    id: "minutemirror", name: "Minute Mirror", bias: "independent", credibility: 0, factuality: 0,
+    language: ["English"], type: "newspaper", logo: "newspaper", color: "#6b4fa0",
+    ownership: "Oneness Media Group (Ali Sajjad)",
+    ownershipNote: "Lahore newspaper founded in 2021 by journalist Ali Sajjad. It describes itself as independent, and we found no outside assessment of its line. Sachhh rates it as independent for now.",
   },
   // === International Sources ===
   {
