@@ -174,7 +174,11 @@ async def main():
     os.makedirs(out_dir, exist_ok=True)
     build_foley(out_dir)
     # The free voice service sometimes drops a connection (more often from cloud IPs).
+    # After three tries use the same speaker's standard version, so a busy service costs no reel.
     for attempt in range(6):
+        if attempt == 3 and voice == VOICE:
+            voice = "en-US-AndrewNeural"
+            print(f"using {voice}", file=sys.stderr)
         try:
             try:
                 result = await one_take(scenes, out_dir, voice)
