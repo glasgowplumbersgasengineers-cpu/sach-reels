@@ -29,7 +29,7 @@ const GEOCACHE = path.join(STATE_DIR, "geocache.json");
 const CREDS = "D:/master-credentials.json";
 const MUSIC_DIR = fs.existsSync("D:/1ps-motion-studio/music/pixabay") ? "D:/1ps-motion-studio/music/pixabay" : path.join(ROOT, "assets", "music");
 const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617623.mp3", "ambient-soft-495878.mp3", "corporate-technology-602443.mp3"];
-const VOICE = "en-IN-PrabhatNeural"; // speed is set in tts_words.py
+const VOICE = "en-US-AndrewMultilingualNeural"; // speed is set in tts_words.py
 const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null; };
 
 // Reels alternate between two Instagram accounts while we test a fresh one. The server decides

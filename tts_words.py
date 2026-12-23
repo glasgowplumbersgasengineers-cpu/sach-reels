@@ -18,9 +18,9 @@ import edge_tts
 
 from tts_edge import normalize_speech, get_duration, build_foley
 
-# Says Pakistani names correctly inside English; the ur-PK voices skip words in English text.
-VOICE = "en-IN-PrabhatNeural"
-RATE = os.environ.get("REEL_VOICE_RATE", "+22%")
+# Chosen by ear. Regional accents were tried and turned down; names are fixed in tts_edge.py.
+VOICE = "en-US-AndrewMultilingualNeural"
+RATE = os.environ.get("REEL_VOICE_RATE", "+8%")
 
 
 def word_counts(text):
