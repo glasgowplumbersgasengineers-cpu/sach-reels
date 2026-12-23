@@ -32,6 +32,7 @@ export type ExplainerProps = {
   scenes: Scene[]; dateLabel: string; outlets: Outlet[]; totalOutlets: number;
   photo: string | null; music: string | null; mapsFile: string | null;
   images?: string[];
+  handle?: string;
 };
 
 const MontageOn = createContext(false);
@@ -193,12 +194,15 @@ const Glow: React.FC = () => {
 const MapVisual: React.FC<{ v: Visual; shapes: { d: string; hi: boolean }[] | null }> = ({ v, shapes }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const zoom = interpolate(frame, [0, 38], [1.2, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+  const zoom = interpolate(frame, [0, v.sat ? 54 : 38], [v.sat ? 1.45 : 1.2, 1], { extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
   const [px, py] = v.pin;
   const ring1 = (frame % 36) / 36;
   const ring2 = ((frame + 18) % 36) / 36;
   const tagIn = pop(frame, fps, 12);
   const draw = v.to ? interpolate(frame, [16, 46], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) }) : 0;
+  // The pin's name tag runs sideways from the pin: skip a country name it would cover.
+  const tagW = 34 + String(v.label || "").length * 17 + 36;
+  const underTag = (l: any) => Math.abs(l.y - py) < 60 && (px > 680 ? l.x > px - tagW - 110 && l.x < px : l.x < px + tagW + 110 && l.x > px);
   const curve = v.to ? (() => {
     const [tx, ty] = v.to;
     const mx = (px + tx) / 2, my = Math.min(py, ty) - Math.hypot(tx - px, ty - py) * 0.35;
@@ -206,18 +210,19 @@ const MapVisual: React.FC<{ v: Visual; shapes: { d: string; hi: boolean }[] | nu
   })() : null;
   return (
     <AbsoluteFill style={{ background: BG }}>
+      {v.sat && <Img src={staticFile(v.sat)} style={{ position: "absolute", width: 1080, height: 1920, transform: `scale(${zoom})`, transformOrigin: `${px}px ${py}px` }} />}
       <svg width={1080} height={1920} style={{ position: "absolute", transform: `scale(${zoom})`, transformOrigin: `${px}px ${py}px` }}>
         {(shapes || []).map((s, i) => (
           <path
             key={i}
             d={s.d}
-            fill={s.hi ? "#103524" : "#121916"}
-            stroke={s.hi ? MINT : "#24332c"}
+            fill={v.sat ? (s.hi ? "rgba(52,211,153,0.10)" : "rgba(4,8,6,0.42)") : s.hi ? "#103524" : "#121916"}
+            stroke={v.sat ? (s.hi ? WHITE : "rgba(255,255,255,0.38)") : s.hi ? MINT : "#24332c"}
             strokeWidth={s.hi ? 3.5 : 1.5}
           />
         ))}
-        {v.labels?.filter((l: any) => Math.hypot(l.x - px, l.y - py) > 170 && (!v.to || Math.hypot(l.x - v.to[0], l.y - v.to[1]) > 150)).map((l: any, i: number) => (
-          <text key={i} x={l.x} y={l.y} textAnchor="middle" fontFamily={MONO} fontSize={24} letterSpacing={9} fill={l.name === "PAKISTAN" ? "#a7f3d0" : DIM}>{l.name}</text>
+        {v.labels?.filter((l: any) => !underTag(l) && Math.hypot(l.x - px, l.y - py) > 170 && (!v.to || Math.hypot(l.x - v.to[0], l.y - v.to[1]) > 150)).map((l: any, i: number) => (
+          <text key={i} x={l.x} y={l.y} textAnchor="middle" fontFamily={MONO} fontSize={24} letterSpacing={9} fill={v.sat ? WHITE : l.name === "PAKISTAN" ? "#a7f3d0" : DIM} {...(v.sat ? { stroke: "rgba(0,0,0,0.75)", strokeWidth: 6, paintOrder: "stroke", fontWeight: 700 } : {})}>{l.name}</text>
         ))}
         {curve && <path d={curve} fill="none" stroke={MINT} strokeWidth={5} strokeLinecap="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - draw} />}
         {v.to && draw > 0.95 && <circle cx={v.to[0]} cy={v.to[1]} r={13} fill={WHITE} stroke={GREEN} strokeWidth={4} />}
@@ -241,7 +246,7 @@ const MapVisual: React.FC<{ v: Visual; shapes: { d: string; hi: boolean }[] | nu
           <Tag solid={false}>{v.toPlace}</Tag>
         </div>
       )}
-      <AbsoluteFill style={{ background: `linear-gradient(180deg, ${BG} 0%, rgba(8,10,9,0.92) 30%, rgba(8,10,9,0) 46%, rgba(8,10,9,0) 82%, rgba(8,10,9,0.94) 100%)` }} />
+      <AbsoluteFill style={{ background: v.sat ? `linear-gradient(180deg, rgba(8,10,9,0.94) 0%, rgba(8,10,9,0.82) 24%, rgba(8,10,9,0) 40%, rgba(8,10,9,0) 84%, rgba(8,10,9,0.92) 100%)` : `linear-gradient(180deg, ${BG} 0%, rgba(8,10,9,0.92) 30%, rgba(8,10,9,0) 46%, rgba(8,10,9,0) 82%, rgba(8,10,9,0.94) 100%)` }} />
     </AbsoluteFill>
   );
 };
@@ -775,7 +780,7 @@ const HeadlinesVisual: React.FC<{ v: Visual }> = ({ v }) => {
   );
 };
 
-const EndScene: React.FC<{ scene: Scene }> = ({ scene }) => {
+const EndScene: React.FC<{ scene: Scene; handle?: string }> = ({ scene, handle = "sachhh.news" }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return (
@@ -787,7 +792,7 @@ const EndScene: React.FC<{ scene: Scene }> = ({ scene }) => {
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           <span style={{ fontFamily: URDU, fontSize: 72, lineHeight: 2.1, color: WHITE, paddingTop: 10 }}>سچ</span>
           <div>
-            <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: 48, color: WHITE, letterSpacing: -1 }}>@sachhh.news</div>
+            <div style={{ fontFamily: INTER, fontWeight: 900, fontSize: 48, color: WHITE, letterSpacing: -1 }}>@{handle}</div>
             <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 22, letterSpacing: 3, color: "rgba(255,255,255,0.85)", marginTop: 4 }}>FOLLOW FOR THE NEXT STORY · SACHHH.COM</div>
           </div>
         </div>
@@ -801,7 +806,7 @@ const SceneView: React.FC<{ scene: Scene; index: number; props: ExplainerProps; 
   if (v.type === "end") {
     return (
       <AbsoluteFill>
-        <EndScene scene={scene} />
+        <EndScene scene={scene} handle={props.handle} />
         <Header index={index} count={props.scenes.length} dateLabel={props.dateLabel} endCard />
       </AbsoluteFill>
     );

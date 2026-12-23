@@ -31,14 +31,26 @@ const MUSIC_TRACKS = ["corporate-minimal-164833.mp3", "modern-classical-warm-617
 const VOICE = "en-US-AndrewMultilingualNeural";
 const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null; };
 
-async function publish(out, caption, storyId, cover) {
+// Reels alternate between two Instagram accounts while we test a fresh one. The server decides
+// whose turn it is, so the handle on the end card matches the account it is posted to.
+async function nextAccount() {
+  try {
+    const admin = process.env.SACH_ADMIN_SECRET || JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
+    const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, { method: "POST", headers: { "Content-Type": "application/json", "x-sach-admin": admin }, body: JSON.stringify({ next_account: true }), signal: AbortSignal.timeout(20000) });
+    const r = await res.json();
+    if (r.account && r.handle) return r;
+  } catch { /* use the main account */ }
+  return { account: "main", handle: "sachhh.news" };
+}
+
+async function publish(out, caption, storyId, cover, account) {
   const admin = process.env.SACH_ADMIN_SECRET || JSON.parse(fs.readFileSync(CREDS, "utf8")).sach.admin_secret;
   console.log(`Uploading + posting (${Math.round(fs.statSync(out).size / 1024)} KB)...`);
   const res = await fetch(`${SUPABASE}/functions/v1/post-reel`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-sach-admin": admin },
     body: JSON.stringify({
-      video_base64: fs.readFileSync(out).toString("base64"), caption, story_id: storyId,
+      video_base64: fs.readFileSync(out).toString("base64"), caption, story_id: storyId, account,
       ...(cover && fs.existsSync(cover) ? { cover_base64: fs.readFileSync(cover).toString("base64") } : {}),
     }),
   });
@@ -187,7 +199,7 @@ const { scenes: drafted, captionHook, model, coverWord, coverStamp, coverSub } =
 console.log(`Script (${model}): ${drafted.length} scenes`);
 drafted.forEach((s, i) => console.log(`  ${String(i + 1).padStart(2)} [${s.visual.type}] ${s.say}`));
 
-const mapped = await buildMaps(drafted, GEOCACHE);
+const mapped = await buildMaps(drafted, GEOCACHE, PUBLIC);
 const maps = {};
 mapped.forEach((s, i) => { if (s.visual.type === "map") { maps[i] = s.visual.shapes; delete s.visual.shapes; } });
 if (Object.keys(maps).length) fs.writeFileSync(path.join(PUBLIC, "maps.json"), JSON.stringify(maps));
@@ -209,7 +221,10 @@ if (process.env.REEL_PHOTOS === "1") {
 }
 console.log(`Photos: ${gallery.images.length}`);
 
+const target = await nextAccount();
+console.log(`Account: @${target.handle}`);
 const props = {
+  handle: target.handle,
   images: gallery.images.length >= 4 ? gallery.images : undefined,
   scenes, outlets, totalOutlets: outlets.length, music,
   photo: hasPhoto ? "photo.jpg" : null,
@@ -273,4 +288,4 @@ console.log(`\n✓ ${out} (${(composition.durationInFrames / FPS).toFixed(1)}s)\
   console.log("Quality check on the video: ok");
 }
 if (!process.argv.includes("--go")) { console.log("[render only] pass --go to post."); process.exit(0); }
-await publish(out, caption, story.id, cover);
+await publish(out, caption, story.id, cover, target.account);
