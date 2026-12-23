@@ -1,5 +1,14 @@
 [
   {
+    "story_id": "99d6b57d-069b-49a9-8339-67427a0ee872",
+    "title": "PPP, JUI agree on constitutional mechanism for creation of new provinces",
+    "reasons": [
+      "line 2: duplicate of line 1",
+      "line 3: uncredited quote 'Greater coordination among political parties was the need of the hour.'"
+    ],
+    "at": "2026-12-23T03:06:05.386Z"
+  },
+  {
     "story_id": "1230441a-8705-4681-b695-098b2e0cc75b",
     "title": "Pakistan condemns Houthi attack on Jazan port, reaffirms solidarity with Saudi Arabia",
     "reasons": [
@@ -42,14 +51,5 @@
       "stamp \"ISPR DG Lt Gen Ahmed Sharif Chaudhry\" is not in its sentence"
     ],
     "at": "2026-12-21T09:47:05.081Z"
-  },
-  {
-    "story_id": "db327d47-7d22-42d3-a60f-154ede1fe320",
-    "title": "Pakistan summons Indian envoy over civilian's killing near Kasur: MoFA",
-    "reasons": [
-      "quote not found word-for-word in sources: \"recurring pattern of excessive and unjustified use\"",
-      "line 2: 'FO' is undefined and the statement could be interpreted as an unverified opinion; line 1 and line 3 repeat the same information about the protest, creating redundancy and potential confusion."
-    ],
-    "at": "2026-12-20T13:46:23.587Z"
   }
 ]
