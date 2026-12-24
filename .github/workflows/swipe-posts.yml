@@ -1,0 +1,52 @@
+name: SACHHH swipe posts (cloud)
+
+# Makes and posts one swipe post. Started by the Supabase job "sach-swipe-dispatch".
+on:
+  workflow_dispatch:
+    inputs:
+      test_only:
+        description: "Make it but do not post"
+        required: false
+        default: "false"
+      queue:
+        description: "Test an approved post by date, e.g. 2026-12-25"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  models: read
+
+concurrency:
+  group: sach-swipe-posts
+  cancel-in-progress: false
+
+jobs:
+  swipe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: ffmpeg
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Make and post
+        env:
+          SACH_ADMIN_SECRET: ${{ secrets.SACH_ADMIN_SECRET }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_ONLY: ${{ github.event.inputs.test_only }}
+          QUEUE: ${{ github.event.inputs.queue }}
+        run: |
+          GO="--go"; if [ "$TEST_ONLY" = "true" ]; then GO=""; fi
+          node auto-swipe.mjs $GO ${QUEUE:+--queue "$QUEUE"}
+      - name: Keep test pictures for one day (posted ones are already deleted)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: swipe
+          path: out/swipe/**/*.png
+          retention-days: 1
+          if-no-files-found: ignore
