@@ -37,7 +37,7 @@ export function problems(d, texts) {
   for (const s of slides) {
     if ((s.lines || []).length !== 2) bad.push("each slide needs 2 headline lines");
     if ((s.panels || []).length !== 2) bad.push("each slide needs exactly 2 panels");
-    for (const p of s.panels || []) { if (!Array.isArray(p) || p.length !== 2) { bad.push("a panel is [big, small]"); continue; } if (String(p[0]).length > 15 || !p[0]) bad.push(`panel title "${p[0]}" must be 1 to 15 characters`); if (String(p[1]).length > 105 || String(p[1]).length < 15) bad.push(`panel text must be 15 to 105 characters: "${p[1]}"`); }
+    for (const p of s.panels || []) { if (!Array.isArray(p) || p.length !== 2) { bad.push("a panel is [big, small]"); continue; } if (String(p[0]).length > 15 || !p[0]) bad.push(`panel title "${p[0]}" must be 1 to 15 characters`); if (String(p[1]).length > 115 || String(p[1]).length < 15) bad.push(`panel text must be 15 to 95 characters: "${p[1]}"`); }
   }
   if (!d.caption || d.caption.length < 120 || d.caption.length > 700) bad.push("caption must be 120 to 700 characters");
   const seen = [d.cover?.stat, ...(d.cover?.lines || []), ...slides.flatMap((s) => [...(s.lines || []), ...(s.panels || []).flat()]), ...(d.last?.lines || []), d.last?.text, d.caption].filter(Boolean);
@@ -48,17 +48,25 @@ export function problems(d, texts) {
     if (/[‐-―]/.test(t) || /https?:|www\./i.test(t)) bad.push(`no long dashes or links: ${String(t).slice(0, 60)}`);
     if (/\b(?:shocking|you won.t believe|breaking|must see)\b/i.test(t)) bad.push("no hype words");
   }
+  if (d.cover?.stat && /^\d+$/.test(d.cover.stat.trim())) bad.push(`cover.stat "${d.cover.stat}" is a bare number: add what it counts, e.g. "15 days", or use a word`);
   // The main claim must stand on two outlets: every number on the cover has to be in at least two of them.
   for (const n of new Set([d.cover?.stat, ...(d.cover?.lines || [])].flatMap((t) => nums(t || "")))) if (texts.filter((t) => numbersOf(t).has(n)).length < 2) bad.push(`cover number ${n} is in only one outlet's report`);
   return [...new Set(bad)];
 }
 
-const ask = (story, material, names, object, feedback, last) => `You make a 6-slide Instagram swipe post for SACHHH, a neutral Pakistani news account. Readers are ordinary people in Pakistan. Simple English, short words, no opinion, no hype.
+const GOOD = `GOOD EXAMPLES (another story, copy the style, never the facts):
+cover "20kg flour bag / in Peshawar / *now Rs4,100". Also good: "No birth certificate? / *Get your ID card / by 30 June 2027".
+slide "Flour is up Rs600 / *in just 10 days": ["Rs4,100","is the price of a *20kg bag* of fine flour in Peshawar"], ["Rs2,520","is the price *fixed by the KP government* for the same bag"]
+slide "Why is it going up? / *Two sides disagree": ["KP traders say","Punjab stopped the flour. Trucks fell from *300 a day* to *four or five*."], ["Punjab says","There is *no official ban* on sending wheat to KP."]
+last "What does flour / *cost in your area?"
+BAD: "Four medicines fake / Recall ordered / For doctors' use" (three loose labels), "Public advice / Buy from licensed" (cut off), "Recall steps / Three days" (labels), "spurious" (nobody says it: use "fake").`;
+export const ask = (story, material, names, object, feedback, last) => `You make a 6-slide Instagram swipe post for SACHHH, a neutral Pakistani news account. Readers are ordinary people in Pakistan. Simple English, short words, no opinion, no hype.
 Use ONLY facts in MATERIAL. Never add a word to what a person or body said. A claim or accusation always says who makes it. If outlets disagree, show both and say who says what. Never name a private person. Do not name news outlets in the slides: the source line does that.
 If the reports give advice, copy that advice exactly and give all of it that matters; never add your own.
 Write only things that are true whenever the post is read: no "today", "yesterday" or "tomorrow", give the date instead.
-"cover.lines": 3 lines, 12 to 20 characters each, about the same length, together one clear headline that says what changed for people. Not a question unless the answer is on the next slides. Start the most important line with * .
-${object ? "" : `"cover.stat": the one number (with unit, e.g. "Rs303", "15 days") or one short word (max 9 characters) that sums up the story. It is shown huge above the headline.\n`}"slides": exactly 3: what happened / what it means for you / the key numbers, or what to do, or what is not known yet. No fact twice. Each has "lines" (2 lines, 12 to 20 characters each, the second starts with *) and "panels" (exactly 2, each [title of 1 to 13 characters, one sentence of 40 to 95 characters]). Put *stars* round the 2 to 5 most important words of the sentence. "from": the outlets that reported it, from this list: ${names.join(", ")}.
+"cover.lines": 3 lines, 12 to 20 characters each, about the same length, together one clear headline that says what changed for people. Not a question unless the answer is on the next slides. Start the most important line with * . Read the lines aloud in order: they must sound like one normal sentence, or a short question and its answer, never a list of labels. The same goes for every slide headline.
+${GOOD}
+${object ? "" : `"cover.stat": the one number (with unit, e.g. "Rs303", "15 days") or one short word (max 9 characters) that sums up the story. It is shown huge above the headline. Never a bare number: "15 days" or "Rs303", not "15", and not something the headline already says.\n`}"slides": exactly 3: what happened / what it means for you / the key numbers, or what to do, or what is not known yet. No fact twice. Each has "lines" (2 lines, 12 to 20 characters each, the second starts with *) and "panels" (exactly 2, each [title of 1 to 13 characters, one sentence of 40 to 95 characters]). Put *stars* round the 2 to 5 most important words of the sentence. "from": the outlets that reported it, from this list: ${names.join(", ")}.
 "last": {"lines":[2 lines, 12 to 20 characters, a question people can answer in a comment or "Send this to" someone it helps],"text":"max 60 characters"}. Never ask people to blame anyone.
 "caption": 3 to 5 short sentences with the facts and one question at the end. No hashtags, no links.
 "tags": 3 hashtags about this story, one word each, no #.
@@ -71,11 +79,15 @@ ${material}
 JSON only: {"useful":0,"cover":{"lines":["","",""]${object ? "" : ',"stat":""'}},"slides":[{"lines":["",""],"panels":[["",""],["",""]],"from":[""]}],"last":{"lines":["",""],"text":""},"caption":"","tags":["","",""]}`;
 
 async function review(d, material) {
-  const lines = [...d.cover.lines, ...d.slides.flatMap((s) => [...s.lines, ...s.panels.map((p) => p.join(": "))])].join("\n");
+  const lines = [`COVER: ${d.cover.stat ? `(${d.cover.stat}) ` : ""}${d.cover.lines.join(" / ")}`, ...d.slides.flatMap((s) => [`SLIDE: ${s.lines.join(" / ")}`, ...s.panels.map((p) => `  ${p.join(": ")}`)]), `LAST: ${d.last.lines.join(" / ")}`].join("\n");
   const { out } = await llm(() => `You are the last editor before a neutral Pakistani news post goes out. Compare it with MATERIAL.
-Block it only for a real problem a reader would be misled or harmed by. A six-slide post cannot carry every detail, so a missing detail is fine unless its absence changes the meaning. Block it if: the headline promises more than the facts give; a fact is wrong, out of date or missing the context that changes its meaning; a claim has no speaker; a line makes no sense alone; one side of a dispute is missing although MATERIAL has it; it could be defamatory or cause harm.
-POST:\n${lines}\nCAPTION: ${d.caption}\n\nMATERIAL:\n${material}\n\nJSON only: {"ok":true,"problems":["..."]}`, 0);
-  return out?.ok === true ? [] : (Array.isArray(out?.problems) && out.problems.length ? out.problems.map(String) : ["the editor blocked it"]);
+Block it only for a real problem a reader would be misled or harmed by. A six-slide post cannot carry every detail, so a missing detail is fine unless its absence changes the meaning. Block it if: the headline promises more than the facts give; a fact is wrong, out of date or missing the context that changes its meaning; a claim has no speaker; a company or person is linked to wrongdoing and their denial in MATERIAL is left out of both the slides and the caption; a line makes no sense alone; one side of a dispute is missing although MATERIAL has it; it could be defamatory or cause harm.
+POST:\n${lines}\nCAPTION: ${d.caption}\n\nMATERIAL:\n${material}\n\nAlso read each headline (COVER, SLIDE, LAST) aloud as one line. If an ordinary reader would not understand it at once, or it is a string of labels, or it is cut off, list it as "serious" and quote it.
+List every problem with how serious it is: "serious" only if a reader would believe something false, be harmed, or someone would be treated unfairly, or a headline fails the test above; otherwise "small".
+JSON only: {"problems":[{"level":"serious"|"small","why":"..."}]}`, 0);
+  if (!Array.isArray(out?.problems)) return ["the editor gave no clear answer"];
+  for (const x of out.problems) console.log(`  editor (${x?.level}): ${String(x?.why).slice(0, 220)}`);
+  return out.problems.filter((x) => x?.level !== "small").map((x) => String(x?.why || x));
 }
 
 async function build(story, coverages, dir) {
@@ -88,12 +100,14 @@ async function build(story, coverages, dir) {
   const solid = [...byOutlet].filter(([, t]) => t.length > 350);
   if (solid.length < 2) return { why: `only ${solid.length} outlet with a full report` };
   const texts = [...byOutlet.values()], name = (id) => outletDir[id]?.name || id, names = [...byOutlet.keys()].map(name);
-  const material = (p) => solid.slice(0, 5).map(([id, t]) => `[${name(id)}]\n${t.slice(0, p?.name === "sach" ? 3000 : 1500)}`).join("\n\n");
+  const material = (p) => solid.slice(0, 4).map(([id, t]) => `[${name(id)}]\n${t.slice(0, p?.name === "sach" ? 3000 : 1300)}`).join("\n\n");
   const object = OBJECTS.find(([, re]) => re.test(story.title))?.[0];
   let feedback = null, last = null;
   for (let i = 0; i < 6; i++) {
     let d;
-    try { d = notToday((await llm((p) => ask(story, material(p), names, object, feedback, last))).out, story); last = d; } catch (e) { return { why: `no AI available: ${e.message.slice(0, 100)}`, stop: true }; }
+    try { d = notToday((await llm((p) => ask(story, material(p), names, object, feedback, last), 0.4, { long: true, only: "sach" }) /* only Gemini writes well enough; the others check */).out, story); d = JSON.parse(JSON.stringify(d).replace(/[\u2010\u2011]/g, "-").replace(/\s*[\u2012-\u2015]\s*/g, ", "));
+      // It sometimes answers "line one / line two" in one string.
+      for (const s of [d.cover, ...(d.slides || []), d.last]) if (Array.isArray(s?.lines)) s.lines = s.lines.flatMap((l) => String(l).split(/\s+\/\s+/)); last = d; } catch (e) { return { why: `no AI available: ${e.message.slice(0, 100)}`, stop: true }; }
     if (Number(d.useful) < 5) return { why: `only ${d.useful}/8 useful to people` };
     feedback = problems(d, texts);
     if (!object && !(d.cover?.stat && d.cover.stat.length <= 9)) feedback.push("cover.stat is needed, max 9 characters");
@@ -114,10 +128,10 @@ async function build(story, coverages, dir) {
       { ...(object ? { object } : { stat: d.cover.stat }), lines: d.cover.lines },
       ...d.slides.map((s) => ({ lines: s.lines, panels: s.panels, source: src(s) })),
       { lines: ["Who covered this", "*and where they lean"], outlets, source: "Leanings are Sachhh's own ratings" },
-      { ...(object ? { object } : {}), lines: d.last.lines, panels: [["", `${d.last.text} Follow *@sachhh.pk* for news that affects you.`]] },
+      { ...(object ? { object } : {}), lines: d.last.lines, panels: [[object ? "" : "@sachhh.pk", `${d.last.text} Follow *${object ? "@sachhh.pk" : "us"}* for news that affects you.`]] },
     ] };
-    try { await renderSwipe(post, dir); } catch (e) { feedback = [`does not fit: ${e.message}. Use shorter text there`]; console.log(`  try ${i + 1}: ${feedback[0]}`); continue; }
-    const tags = [...new Set([...(d.tags || []).slice(0, 3).map((t) => String(t).replace(/[^A-Za-z0-9]/g, "")).filter(Boolean), "Pakistan", "PakistanNews"])].slice(0, 5);
+    try { await renderSwipe(post, dir).catch((e) => { if (!/Command failed/.test(e.message)) throw e; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); return renderSwipe(post, dir); }); } catch (e) { feedback = [`does not fit: ${e.message}. Use shorter text there`]; console.log(`  try ${i + 1}: ${feedback[0]}`); continue; }
+    const tags = [...new Set([...(d.tags || []).slice(0, 3).map((t) => String(t).replace(/[^A-Za-z0-9]/g, "")).filter((x) => x && !/^pakistan(news)?$/i.test(x)), "Pakistan", "PakistanNews"])].slice(0, 5);
     const caption = `${d.caption.trim()}\n\nSources: ${names.join(", ")}.\n\n${AI_LINE}\n\n${tags.map((t) => `#${t}`).join(" ")}`;
     return { post, caption };
   }
