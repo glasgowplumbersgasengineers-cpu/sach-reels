@@ -53,8 +53,9 @@ export function problems(d, texts) {
   return [...new Set(bad)];
 }
 
-const ask = (story, material, names, object, feedback) => `You make a 6-slide Instagram swipe post for SACHHH, a neutral Pakistani news account. Readers are ordinary people in Pakistan. Simple English, short words, no opinion, no hype.
-Use ONLY facts in MATERIAL. Never add a word to what a person or body said. A claim or accusation always says who makes it. If outlets disagree, show both and say who says what. Never name a private person.
+const ask = (story, material, names, object, feedback, last) => `You make a 6-slide Instagram swipe post for SACHHH, a neutral Pakistani news account. Readers are ordinary people in Pakistan. Simple English, short words, no opinion, no hype.
+Use ONLY facts in MATERIAL. Never add a word to what a person or body said. A claim or accusation always says who makes it. If outlets disagree, show both and say who says what. Never name a private person. Do not name news outlets in the slides: the source line does that.
+If the reports give advice, copy that advice exactly and give all of it that matters; never add your own.
 Write only things that are true whenever the post is read: no "today", "yesterday" or "tomorrow", give the date instead.
 "cover.lines": 3 lines, 12 to 20 characters each, about the same length, together one clear headline that says what changed for people. Not a question unless the answer is on the next slides. Start the most important line with * .
 ${object ? "" : `"cover.stat": the one number (with unit, e.g. "Rs303", "15 days") or one short word (max 9 characters) that sums up the story. It is shown huge above the headline.\n`}"slides": exactly 3: what happened / what it means for you / the key numbers, or what to do, or what is not known yet. No fact twice. Each has "lines" (2 lines, 12 to 20 characters each, the second starts with *) and "panels" (exactly 2, each [title of 1 to 13 characters, one sentence of 40 to 95 characters]). Put *stars* round the 2 to 5 most important words of the sentence. "from": the outlets that reported it, from this list: ${names.join(", ")}.
@@ -62,7 +63,7 @@ ${object ? "" : `"cover.stat": the one number (with unit, e.g. "Rs303", "15 days
 "caption": 3 to 5 short sentences with the facts and one question at the end. No hashtags, no links.
 "tags": 3 hashtags about this story, one word each, no #.
 "useful": 0 to 8. Give 0, 1 or 2 each for: affects many people's money, safety, papers or rights / has a number, date or record / gives something to do or know now / people would send it to someone. Be strict.
-${feedback ? `YOUR LAST TRY WAS REFUSED. Fix all of these:\n- ${feedback.join("\n- ")}\n` : ""}
+${feedback ? `YOUR LAST DRAFT:\n${JSON.stringify(last)}\nIt was refused. Change only what is needed to fix these, and keep the rest:\n- ${feedback.join("\n- ")}\n` : ""}
 STORY: ${story.title}
 MATERIAL:
 ${material}
@@ -72,7 +73,7 @@ JSON only: {"useful":0,"cover":{"lines":["","",""]${object ? "" : ',"stat":""'}}
 async function review(d, material) {
   const lines = [...d.cover.lines, ...d.slides.flatMap((s) => [...s.lines, ...s.panels.map((p) => p.join(": "))])].join("\n");
   const { out } = await llm(() => `You are the last editor before a neutral Pakistani news post goes out. Compare it with MATERIAL.
-Block it if: the headline promises more than the facts give; a fact is wrong, out of date or missing the context that changes its meaning; a claim has no speaker; a line makes no sense alone; one side of a dispute is missing although MATERIAL has it; it could be defamatory or cause harm.
+Block it only for a real problem a reader would be misled or harmed by. A six-slide post cannot carry every detail, so a missing detail is fine unless its absence changes the meaning. Block it if: the headline promises more than the facts give; a fact is wrong, out of date or missing the context that changes its meaning; a claim has no speaker; a line makes no sense alone; one side of a dispute is missing although MATERIAL has it; it could be defamatory or cause harm.
 POST:\n${lines}\nCAPTION: ${d.caption}\n\nMATERIAL:\n${material}\n\nJSON only: {"ok":true,"problems":["..."]}`, 0);
   return out?.ok === true ? [] : (Array.isArray(out?.problems) && out.problems.length ? out.problems.map(String) : ["the editor blocked it"]);
 }
@@ -89,10 +90,10 @@ async function build(story, coverages, dir) {
   const texts = [...byOutlet.values()], name = (id) => outletDir[id]?.name || id, names = [...byOutlet.keys()].map(name);
   const material = (p) => solid.slice(0, 5).map(([id, t]) => `[${name(id)}]\n${t.slice(0, p?.name === "sach" ? 3000 : 1500)}`).join("\n\n");
   const object = OBJECTS.find(([, re]) => re.test(story.title))?.[0];
-  let feedback = null;
-  for (let i = 0; i < 4; i++) {
+  let feedback = null, last = null;
+  for (let i = 0; i < 6; i++) {
     let d;
-    try { d = notToday((await llm((p) => ask(story, material(p), names, object, feedback))).out, story); } catch (e) { return { why: `no AI available: ${e.message.slice(0, 100)}`, stop: true }; }
+    try { d = notToday((await llm((p) => ask(story, material(p), names, object, feedback, last))).out, story); last = d; } catch (e) { return { why: `no AI available: ${e.message.slice(0, 100)}`, stop: true }; }
     if (Number(d.useful) < 5) return { why: `only ${d.useful}/8 useful to people` };
     feedback = problems(d, texts);
     if (!object && !(d.cover?.stat && d.cover.stat.length <= 9)) feedback.push("cover.stat is needed, max 9 characters");
@@ -148,12 +149,13 @@ async function main() {
     const ids = (await rest(`social_posts?select=story_id&posted_at=gte.${since(72)}`)).concat(await rest(`reel_posts?select=story_id&posted_at=gte.${since(48)}`)).map((r) => r.story_id).filter(Boolean);
     const recent = ids.length ? (await rest(`stories?select=title&id=in.(${ids.join(",")})`)).map((r) => r.title) : [];
     list = (await rest(`stories?select=${F}&created_at=gte.${since(12)}&published_at=gte.${since(14)}&editorial_score=gte.6&limit=300`))
-      .filter((s) => !s.editorial_flag && s.topic !== "Sports" && !used.includes(s.id) && PEOPLE.test(s.title) && !AVOID.test(s.title) && !recent.some((t) => overlap(t, s.title) >= 0.4));
+      .filter((s) => !s.editorial_flag && s.topic !== "Sports" && !used.includes(s.id) && !AVOID.test(s.title) && !recent.some((t) => overlap(t, s.title) >= 0.4));
   }
   const covs = list.length ? await rest(`coverages?select=story_id,source_id,published_at,url,headline,summary,full_content&story_id=in.(${list.map((s) => s.id).join(",")})`) : [];
   const of = (s) => covs.filter((c) => c.story_id === s.id), count = (s) => new Set(of(s).map((c) => c.source_id)).size;
-  const score = (s) => s.editorial_score * 3 + (s.importance_score || 0) + Math.min(count(s), 6) * 4 - (Date.now() - Date.parse(s.published_at)) / H;
-  list = list.filter((s) => count(s) >= 2).sort((a, b) => score(b) - score(a)).slice(0, 5);
+  // Stories about daily life first; other big ones follow and must still earn 5 of 8 for usefulness.
+  const score = (s) => (PEOPLE.test(s.title) ? 15 : 0) + s.editorial_score * 3 + (s.importance_score || 0) + Math.min(count(s), 6) * 4 - (Date.now() - Date.parse(s.published_at)) / H;
+  list = list.filter((s) => count(s) >= 2).sort((a, b) => score(b) - score(a)).slice(0, 6);
   console.log(`${list.length} stories to try`);
   for (const s of list) {
     console.log(`Story: ${s.title} (${count(s)} outlets)`);
