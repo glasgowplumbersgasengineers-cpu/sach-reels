@@ -106,5 +106,9 @@
  "north waziristan|pakistan": {
   "lat": 32.3856711,
   "lon": 69.6697418
+ },
+ "riyadh|saudi arabia": {
+  "lat": 24.638916,
+  "lon": 46.7160104
  }
 }
